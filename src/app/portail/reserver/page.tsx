@@ -1,0 +1,86 @@
+import type { Metadata } from "next";
+
+import { BookingForm } from "@/components/booking/booking-form";
+import { BackLink } from "@/components/layout/back-link";
+import { AddStudentLink } from "@/components/students/add-student-link";
+import { requireParent } from "@/lib/auth/guards";
+import { cancellationPolicyText } from "@/lib/booking";
+import { buildBookingDays } from "@/lib/booking-grid";
+import { getAvailableSlots, getBookingSettings, getMyBookedMinutesByDay } from "@/queries/booking";
+import { listMyStudents } from "@/queries/students";
+
+export const metadata: Metadata = { title: "Réserver une séance" };
+
+function Notice({ children }: { children: React.ReactNode }) {
+  return <div className="grid gap-4 rounded-xl border border-dashed p-6 text-base text-muted-foreground">{children}</div>;
+}
+
+export default async function BookingPage() {
+  await requireParent();
+  const [students, settings] = await Promise.all([listMyStudents(), getBookingSettings()]);
+
+  const header = (
+    <>
+      <BackLink href="/portail">Mon portail</BackLink>
+      <h1 className="text-2xl font-semibold tracking-tight">Réserver une séance</h1>
+    </>
+  );
+
+  if (students.length === 0) {
+    return (
+      <div className="grid gap-4">
+        {header}
+        <Notice>
+          <p>Ajoutez d&apos;abord le profil de votre enfant : il me permet de préparer la séance selon ses besoins.</p>
+          <AddStudentLink />
+        </Notice>
+      </div>
+    );
+  }
+
+  if (!settings) {
+    return (
+      <div className="grid gap-4">
+        {header}
+        <Notice>
+          <p>La réservation en ligne n&apos;est pas encore ouverte. Écrivez-moi directement pour fixer une séance.</p>
+        </Notice>
+      </div>
+    );
+  }
+
+  const [slots, bookedMinutesByDay] = await Promise.all([
+    getAvailableSlots(settings.booking_horizon_days),
+    getMyBookedMinutesByDay(),
+  ]);
+  const days = buildBookingDays(slots, settings.slot_step_minutes);
+
+  return (
+    <div className="grid gap-4">
+      {header}
+      {days.length === 0 ? (
+        <Notice>
+          <p>
+            Aucune plage n&apos;est libre pour le moment. De nouvelles disponibilités s&apos;ajoutent régulièrement :
+            revenez bientôt ou écrivez-moi directement.
+          </p>
+        </Notice>
+      ) : (
+        <BookingForm
+          students={students.map((s) => ({ id: s.id, firstName: s.first_name }))}
+          days={days}
+          hourlyCents={settings.session_price_cents}
+          stepMinutes={settings.slot_step_minutes}
+          dailyLimitMinutes={settings.daily_limit_minutes}
+          minNoticeHours={settings.booking_min_notice_hours}
+          bookedMinutesByDay={bookedMinutesByDay}
+          inPersonAddress={settings.in_person_address}
+          cancellationPolicy={cancellationPolicyText(
+            settings.cancellation_window_hours,
+            settings.late_cancellation_fee_percent,
+          )}
+        />
+      )}
+    </div>
+  );
+}

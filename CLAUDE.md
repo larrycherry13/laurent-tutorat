@@ -1,0 +1,98 @@
+# CLAUDE.md — Laurent Tutorat
+
+Portail web pour un service de tutorat privé 1:1 en maths et sciences (Secondaire 1 à 5 et Cégep) à Québec.
+Parents : créent un compte, ajoutent le profil de leurs enfants, réservent des séances de 1 h à 3 h (une ou plusieurs à la fois), voient l'historique et les comptes-rendus.
+Admin (le tuteur, Laurent) : gère ses disponibilités, les fiches élèves, les comptes-rendus et le suivi des virements Interac.
+
+## Règle de travail
+Pour toute nouvelle fonctionnalité : propose d'abord l'approche technique en 2-3 phrases, attends mon accord, puis code.
+Pour une correction de bug ou une demande précise et petite : fais-la directement.
+
+## Stack (imposée)
+- Next.js 16 (App Router), TypeScript `strict: true`. **Lis `AGENTS.md` et la doc dans `node_modules/next/dist/docs/` avant d'utiliser une API Next.js** : cette version diffère de tes connaissances (ex. `src/proxy.ts` remplace `middleware.ts`, `searchParams`/`params` sont des Promise, types globaux `PageProps<"/route">` et `LayoutProps<"/route">`).
+- Tailwind CSS 4 + shadcn/ui (composants dans `src/components/ui/`, style new-york) + Lucide.
+  Le registre shadcn peut être inaccessible : si `npx shadcn add` échoue, copie le composant depuis `github.com/shadcn-ui/ui/apps/v4/registry/new-york-v4/ui/` et remplace l'import `cn` par `@/lib/utils`.
+- Supabase : Postgres, Auth, RLS. Clients dans `src/lib/supabase/` (`server.ts`, `client.ts`, `admin.ts` = service role, serveur uniquement, contourne le RLS).
+- Courriels : envoyés via Gmail SMTP (pas de domaine pour l'instant, donc pas de Resend). Auth Supabase configuré avec SMTP Gmail. Courriels transactionnels de l'app : nodemailer + gabarits React Email. Garder l'envoi derrière une seule fonction `sendEmail()` dans `src/lib/email.ts` pour pouvoir passer à Resend plus tard.
+- Déploiement : Vercel.
+- `cacheComponents` est volontairement désactivé (`next.config.ts`) : presque toutes les pages lisent la session.
+
+## Commandes
+```bash
+npm run dev          # http://localhost:3000
+npx next typegen     # à lancer avant tsc si .next/ n'existe pas (génère PageProps/LayoutProps)
+npx tsc --noEmit
+npm run lint
+npm run build
+```
+**Avant de dire qu'une tâche est terminée** : `npx tsc --noEmit`, `npm run lint` et `npm run build` doivent passer sans erreur.
+
+## Langue
+- Interface : français québécois naturel, professionnel, rassurant pour des parents. Vouvoiement des parents.
+- Code, noms de variables, tables SQL, commentaires : anglais.
+- URL visibles : en français (`/portail/eleves`, `/admin/disponibilites`).
+
+## Base de données
+- Migrations dans `supabase/migrations/`, nommées `YYYYMMDDHHMMSS_description.sql`. **Ne jamais modifier une migration déjà appliquée** : en créer une nouvelle.
+- Je les exécute moi-même dans le SQL Editor de Supabase. Indique-moi clairement quelle migration exécuter et quel résultat attendre.
+- Après un changement de schéma, mets à jour `src/types/database.types.ts` (format `supabase gen types`) ou dis-moi de lancer :
+  `npx supabase gen types typescript --project-id eidvjanwtqoonmmgolee --schema public > src/types/database.types.ts`
+- Fonctions SQL : `security definer` + `set search_path = ''` + noms qualifiés `public.`. Révoquer `execute` à `public, anon`, accorder à `authenticated`.
+
+### Schéma (résumé)
+- `profiles` (1:1 `auth.users`, `role` = `parent` | `admin`, `referral_source`, `privacy_consent_at`, `deletion_requested_at` — Loi 25, modifiables seulement via RPC `accept_privacy_policy` / `request_account_deletion`). Créé par trigger à l'inscription, rôle toujours `parent`. Seules les colonnes `full_name`, `phone` sont modifiables via l'API (privilèges par colonne).
+- `students` (`parent_id`, `grade_level` sec1..sec5/cegep, `math_track` cst/ts/sn, `subjects subject[]`, `difficulties`, `goals`, `archived_at`). Contraintes CHECK : matières cohérentes avec le niveau ; séquence obligatoire en Sec 4-5 si `math` est choisi, interdite ailleurs.
+- `availability_rules` (jour ISO 1=lundi, `start_time`/`end_time` en heure locale, `allowed_modes`), `availability_blocks` (plages bloquées en `timestamptz`). Admin seulement.
+- `sessions` (`starts_at`/`ends_at` timestamptz, durée de 1 h à 3 h par tranches de 30 min, `mode` online/in_person, `status` booked/completed/cancelled/no_show, `payment_status` pending/paid, `price_cents` calculé au prorata du tarif horaire à la réservation). Contrainte d'exclusion anti-chevauchement. FK composite `(student_id, parent_id)`.
+- `session_reports` (visible au parent seulement si `published_at` non nul).
+- `documents` (fichiers déposés par le parent, bucket Storage privé `documents`, chemin `<parent_id>/<student_id>/<fichier>`, RLS table + Storage ; ouverture via `/fichiers/[id]` = URL signée 60 s ; 20 Mo max, exécutables refusés : `src/lib/documents.ts`).
+- `sessions.reminder_sent_at` : rempli par le cron des rappels (`/api/cron/rappels`, `vercel.json`, protégé par `CRON_SECRET`, client admin car non déclenché par un utilisateur).
+- `exams` (examens/tests/travaux notés par le parent : `kind`, `subject` facultatif, `title`, `exam_date` date locale, `start_time` facultatif, `notes`). FK composite `(student_id, parent_id)`. RLS : parent = ses enfants, admin = tout. Suppression définitive permise.
+- `app_settings` (une ligne : `interac_email`, `session_price_cents` = 4500 = tarif **horaire**, `slot_step_minutes` = 30, `daily_limit_minutes` = 120, `late_cancellation_fee_percent` = 50, `online_meeting_url`, délais). Modifiable dans `/admin/parametres`.
+- RPC : `get_available_slots(p_from, p_to)` (cases libres de 30 min), `book_sessions(p_student_id, p_sessions jsonb, p_parent_message)` (plusieurs séances, tout ou rien), `cancel_session(p_session_id, p_reason, p_accept_late_fee)`, `reschedule_session` (conserve la durée). Fonctions internes non exposées : `free_slot_cells`, `session_range_modes`, `parent_day_minutes`. Elles lèvent des codes stables (`SLOT_UNAVAILABLE`, `CANCELLATION_WINDOW_PASSED`, …) traduits dans `src/lib/errors.ts` → `rpcErrorMessage()`.
+
+## Sécurité (non négociable)
+- Toute requête utilisateur passe par le client Supabase serveur (`@/lib/supabase/server`) avec la session : le RLS fait foi. Ne jamais utiliser `createAdminClient()` pour une action déclenchée par un utilisateur.
+- **Les parents n'écrivent jamais directement dans `sessions`** : uniquement via les RPC.
+- Un parent ne voit jamais les données ni les créneaux réservés d'un autre parent. Les créneaux libres passent uniquement par `get_available_slots`.
+- Chaque Server Action revérifie l'utilisateur (`requireParent()` / `requireAdmin()` dans `src/lib/auth/guards.ts`) et valide les entrées avec zod (`src/validations/`).
+- Redirections : uniquement des chemins relatifs via `safeNextPath()` / `postAuthDestination()` (`src/lib/auth/paths.ts`).
+- Aucun secret dans le code ni dans le dépôt. `.env.local` n'est jamais commité.
+
+## Dates et fuseau horaire
+- Stockage : `timestamptz`. Affichage : toujours via `src/lib/datetime.ts` (`APP_TIME_ZONE = "America/Toronto"`, locale `fr-CA`). Jamais `toLocaleString()` sans `timeZone`.
+- Disponibilités récurrentes : heure locale, interprétées en `America/Toronto` côté SQL.
+- Montants : en cents dans la base, affichés via `formatCents()` (`src/lib/money.ts`).
+
+## Interface (mobile d'abord)
+La majorité des parents arrivent depuis Facebook sur téléphone, souvent dans le navigateur intégré de Facebook.
+- Zéro défilement horizontal. Une colonne sur mobile, `max-w-3xl` sur grand écran.
+- Boutons et champs : hauteur `h-12`, texte `text-base` (16 px minimum, sinon iOS zoome).
+- Réutiliser `TextField`, `SubmitButton`, `FormAlert` (`src/components/forms/`) et le pattern `useActionState` + `FormState` (`src/lib/forms.ts`).
+- Préférer les contrôles natifs (`<select>`, cases à cocher) aux menus déroulants complexes.
+- Authentification : jamais de lien magique comme parcours principal, jamais de Google OAuth (bloqués ou cassés dans le navigateur Facebook). Le parcours est courriel + mot de passe ou code à 6 chiffres.
+
+## Code
+- Fichiers complets, prêts pour la production. Pas de `// TODO`, pas de `// ... reste du code`, pas de code mort.
+- Server Components par défaut ; `"use client"` seulement si nécessaire.
+- Mutations : Server Actions dans `src/actions/<domaine>.ts`. Lectures réutilisables : `src/queries/<domaine>.ts`.
+- Libellés métier (niveaux, séquences, matières, statuts) centralisés dans `src/lib/catalog.ts`.
+
+## Règles métier
+- Niveaux : Secondaire 1, 2, 3 ; Secondaire 4 et 5 (CST, TS, SN) ; Cégep (Calcul différentiel, Calcul intégral, Algèbre linéaire, Physique mécanique, Électricité et magnétisme, Chimie).
+- Séances de 1 h à 3 h, par tranches de 30 min, en ligne ou en personne. Tarif 45 $/h, au prorata (1 h 30 = 67,50 $). Un parent peut réserver jusqu'à 10 séances d'un coup, et au plus `app_settings.daily_limit_minutes` (2 h) par jour, tous enfants confondus (l'admin peut dépasser en déplaçant une séance). Règles partagées client/serveur dans `src/lib/booking.ts`.
+- Paiement par virement Interac : afficher le courriel Interac (`app_settings.interac_email`) et le montant à la réservation. L'admin marque `paid`.
+- Annulation gratuite par le parent jusqu'à 24 h avant le début. À moins de 24 h (et avant le début), le parent peut encore annuler en acceptant des frais de `app_settings.late_cancellation_fee_percent` (50 %) du prix, stockés dans `sessions.cancellation_fee_cents`. Une absence (`no_show`) est due au complet. Le montant dû par séance est la colonne générée `sessions.amount_due_cents` : tous les totaux « à payer » l'utilisent. Le déplacement par le parent reste interdit à moins de 24 h. L'admin annule sans frais.
+
+## Feuille de route
+1. ✅ Schéma SQL + RLS
+2. ✅ Squelette Next.js + authentification
+3. ✅ Profils élèves
+4. ✅ Réservation (grille 30 min, plusieurs séances, limite/jour, Interac, courriels), annulation avec frais tardifs, calendriers parent (examens) et admin
+5. ✅ Admin : fiche séance `/admin/seances/[id]` (payée, terminée, absence, annulation, lien, notes), `/admin/paiements`, `/admin/parametres`, `/admin/disponibilites`
+6. ✅ Notes de rencontre (privées ou publiées, courriel au parent)
+7. ✅ Documents (`/portail/documents`, fiche élève admin)
+8. ✅ Mes séances (`/portail/seances`, déplacement, compte-rendu, lien de rencontre)
+9. ✅ Loi 25 (`/confidentialite`, consentement, demande de suppression), profil parent, pages d'erreur
+10. ✅ Rappels la veille (Vercel Cron 14 h UTC)
+11. Mise en ligne Vercel + domaine ; passage à Resend quand un domaine existe
