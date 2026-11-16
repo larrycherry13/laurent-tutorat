@@ -90,6 +90,18 @@ export default async function AdminStudentPage({ params }: PageProps<"/admin/ele
             ) : null}
             <InfoRow label="Matières">{student.subjects.map((s) => SUBJECT_LABELS[s]).join(", ")}</InfoRow>
             <InfoRow label="École">{student.school ?? <NotProvided />}</InfoRow>
+            <InfoRow label="Accès élève">
+              {student.user_id ? "Actif : l'élève réserve et dépose ses documents avec son propre compte" : <NotProvided />}
+            </InfoRow>
+            <InfoRow label="Courriel de l'élève">
+              {student.email ? (
+                <a href={`mailto:${student.email}`} className="text-primary underline-offset-4 hover:underline">
+                  {student.email}
+                </a>
+              ) : (
+                <NotProvided />
+              )}
+            </InfoRow>
             <InfoRow label="Difficultés">{student.difficulties ?? <NotProvided />}</InfoRow>
             <InfoRow label="Objectifs">{student.goals ?? <NotProvided />}</InfoRow>
             <InfoRow label="Profil créé le">{formatDate(student.created_at)}</InfoRow>

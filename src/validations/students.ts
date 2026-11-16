@@ -30,7 +30,7 @@ export const studentIdSchema = z.uuid({ error: "Profil introuvable." });
 /**
  * Mirrors every CHECK constraint on public.students:
  * - first_name / last_name: 1 to 80 characters
- * - school ≤ 120, difficulties ≤ 2000, goals ≤ 2000
+ * - school ≤ 120, difficulties ≤ 2000, goals ≤ 2000, email ≤ 320 and valid
  * - students_subjects_not_empty: at least one subject
  * - students_subjects_match_level: secondary subjects for Sec 1–5, cégep subjects for Cégep
  * - students_math_track_consistency: track required in Sec 4–5 when math is taken, forbidden outside Sec 4–5
@@ -65,6 +65,18 @@ export const studentSchema = z
       return subjects;
     }),
     school: optionalText(120, "Le nom de l'école est trop long (120 caractères maximum)."),
+    email: z
+      .string()
+      .trim()
+      .toLowerCase()
+      .transform((v, ctx) => {
+        if (v === "") return null;
+        if (v.length > 320 || !z.email().safeParse(v).success) {
+          ctx.addIssue({ code: "custom", message: "Entrez une adresse courriel valide." });
+          return z.NEVER;
+        }
+        return v;
+      }),
     difficulties: optionalText(2000, "Ce texte est trop long (2000 caractères maximum)."),
     goals: optionalText(2000, "Ce texte est trop long (2000 caractères maximum)."),
   })

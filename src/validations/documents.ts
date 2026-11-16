@@ -1,12 +1,11 @@
 import { z } from "zod";
 
-import { isBlockedFile, MAX_DOCUMENT_BYTES } from "@/lib/documents";
+import { isBlockedFile, MAX_DOCUMENT_BYTES, MAX_FILES_PER_UPLOAD, MAX_UPLOAD_TOTAL_BYTES } from "@/lib/documents";
 
 export const documentIdSchema = z.uuid({ error: "Document introuvable." });
 
-/** Metadata recorded after the browser uploaded the file to Storage. Mirrors public.documents CHECKs. */
-export const documentRecordSchema = z.object({
-  studentId: z.uuid({ error: "Choisissez l'enfant concerné." }),
+/** One file the browser just uploaded to Storage. Mirrors public.documents CHECKs. */
+const uploadedFileSchema = z.object({
   storagePath: z.string().min(1).max(500),
   fileName: z
     .string()
@@ -23,11 +22,23 @@ export const documentRecordSchema = z.object({
     .int()
     .min(1, { error: "Ce fichier est vide." })
     .max(MAX_DOCUMENT_BYTES, { error: "Ce fichier dépasse 20 Mo." }),
+});
+
+/** Metadata recorded after one sending (up to 100 files, 200 MB in total), same child and note. */
+export const documentBatchSchema = z.object({
+  studentId: z.uuid({ error: "Choisissez l'enfant concerné." }),
   note: z
     .string()
     .trim()
     .max(500, { error: "La note est trop longue (500 caractères maximum)." })
     .transform((v) => (v === "" ? null : v)),
+  files: z
+    .array(uploadedFileSchema)
+    .min(1, { error: "Choisissez au moins un fichier." })
+    .max(MAX_FILES_PER_UPLOAD, { error: `${MAX_FILES_PER_UPLOAD} fichiers au maximum par envoi.` })
+    .refine((files) => files.reduce((sum, f) => sum + f.sizeBytes, 0) <= MAX_UPLOAD_TOTAL_BYTES, {
+      error: "200 Mo au maximum par envoi.",
+    }),
 });
 
-export type DocumentRecordInput = z.input<typeof documentRecordSchema>;
+export type DocumentBatchInput = z.input<typeof documentBatchSchema>;

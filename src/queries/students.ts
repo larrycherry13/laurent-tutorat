@@ -43,6 +43,21 @@ function searchTerms(search: string): string[] {
 }
 
 /** Admin: every active student with the parent's name, optionally filtered by student name. */
+/** Latest invitation of a child still waiting to be accepted (RLS: the parent's own children). */
+export async function getPendingStudentInvite(studentId: string) {
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("student_invites")
+    .select("created_at, expires_at")
+    .eq("student_id", studentId)
+    .is("accepted_at", null)
+    .order("created_at", { ascending: false })
+    .limit(1)
+    .maybeSingle();
+  if (error) throw error;
+  return data ? { createdAt: data.created_at, expired: Date.parse(data.expires_at) <= Date.now() } : null;
+}
+
 export async function listAllStudents(search: string) {
   const supabase = await createClient();
   let query = supabase

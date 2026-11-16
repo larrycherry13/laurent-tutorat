@@ -3,7 +3,7 @@ import type { Metadata } from "next";
 import { ExamForm } from "@/components/exams/exam-form";
 import { BackLink } from "@/components/layout/back-link";
 import { AddStudentLink } from "@/components/students/add-student-link";
-import { requireParent } from "@/lib/auth/guards";
+import { requirePortalUser } from "@/lib/auth/guards";
 import { monthKeyOf } from "@/lib/datetime";
 import { listMyStudents } from "@/queries/students";
 import { dateKeySchema } from "@/validations/exams";
@@ -11,7 +11,7 @@ import { dateKeySchema } from "@/validations/exams";
 export const metadata: Metadata = { title: "Ajouter un examen" };
 
 export default async function NewExamPage({ searchParams }: PageProps<"/portail/calendrier/examens/nouveau">) {
-  await requireParent();
+  await requirePortalUser();
   const { date } = await searchParams;
   const defaultDate = dateKeySchema.safeParse(typeof date === "string" ? date : "");
   const students = await listMyStudents();

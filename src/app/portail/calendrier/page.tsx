@@ -6,7 +6,7 @@ import { MonthCalendar, type MonthCell } from "@/components/calendar/month-calen
 import { AddStudentLink } from "@/components/students/add-student-link";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { requireParent } from "@/lib/auth/guards";
+import { requirePortalUser } from "@/lib/auth/guards";
 import { EXAM_KIND_LABELS, SESSION_MODE_LABELS, SUBJECT_LABELS } from "@/lib/catalog";
 import {
   addDaysToDateKey,
@@ -87,7 +87,7 @@ function SessionItem({ session, showDate }: { session: Session; showDate?: boole
 }
 
 export default async function ParentCalendarPage({ searchParams }: PageProps<"/portail/calendrier">) {
-  await requireParent();
+  await requirePortalUser();
   const { mois, jour } = await searchParams;
 
   const todayKey = toLocalDateKey(new Date());

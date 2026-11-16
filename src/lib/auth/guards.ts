@@ -6,10 +6,21 @@ import { cache } from "react";
 import { createClient } from "@/lib/supabase/server";
 import type { Tables } from "@/types/database.types";
 
+/** The child profile a student account is linked to (students.user_id). */
+export type LinkedStudent = { id: string; parentId: string; firstName: string };
+
 export type CurrentUser = {
   id: string;
   email: string;
   profile: Tables<"profiles">;
+  /** Set for a student account only. */
+  student: LinkedStudent | null;
+};
+
+/** A parent, or a student acting for their own child profile. */
+export type PortalUser = CurrentUser & {
+  /** The parent who owns the family's rows (sessions, documents, exams): self, or the student's parent. */
+  familyParentId: string;
 };
 
 /**
@@ -30,7 +41,18 @@ export const getCurrentUser = cache(async (): Promise<CurrentUser | null> => {
 
   if (error || !profile) return null;
 
-  return { id: userId, email: profile.email, profile };
+  let student: LinkedStudent | null = null;
+  if (profile.role === "student") {
+    // RLS: a student account reads only its own child profile.
+    const { data } = await supabase
+      .from("students")
+      .select("id, parent_id, first_name")
+      .eq("user_id", userId)
+      .maybeSingle();
+    student = data ? { id: data.id, parentId: data.parent_id, firstName: data.first_name } : null;
+  }
+
+  return { id: userId, email: profile.email, profile, student };
 });
 
 export async function requireUser(nextPath?: string): Promise<CurrentUser> {
@@ -47,9 +69,22 @@ export async function requireUser(nextPath?: string): Promise<CurrentUser> {
   return user;
 }
 
-export async function requireParent(): Promise<CurrentUser> {
+/** Portal pages and actions shared by parents and student accounts. */
+export async function requirePortalUser(): Promise<PortalUser> {
   const user = await requireUser("/portail");
   if (user.profile.role === "admin") redirect("/admin");
+  if (user.profile.role === "student") {
+    // A student account whose link was removed in between: nothing to show, sign out.
+    if (!user.student) redirect("/auth/deconnexion");
+    return { ...user, familyParentId: user.student.parentId };
+  }
+  return { ...user, familyParentId: user.id };
+}
+
+/** Parent-only pages and actions (children's profiles, invitations, address, account). */
+export async function requireParent(): Promise<PortalUser> {
+  const user = await requirePortalUser();
+  if (user.student) redirect("/portail");
   return user;
 }
 

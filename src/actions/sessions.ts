@@ -7,7 +7,7 @@ import { z } from "zod";
 
 import { sendSessionMovedNotice } from "@/emails/admin-notices";
 import { sendCancellationNotice } from "@/emails/session-cancelled-notification";
-import { requireParent } from "@/lib/auth/guards";
+import { requirePortalUser } from "@/lib/auth/guards";
 import { getGoogleBusyIntervals, overlapsBusy, syncSessionToGoogle } from "@/lib/google/calendar";
 import { rpcErrorMessage } from "@/lib/errors";
 import { readFields, type FormState } from "@/lib/forms";
@@ -19,7 +19,7 @@ import { sessionIdSchema } from "@/validations/booking";
  * sessions and, inside the cancellation window, requires acceptLateFee=true and records the fee.
  */
 export async function cancelSession(_prev: FormState, formData: FormData): Promise<FormState> {
-  const user = await requireParent();
+  const user = await requirePortalUser();
 
   const id = sessionIdSchema.safeParse(formData.get("sessionId"));
   if (!id.success) {
@@ -70,7 +70,7 @@ const newStartSchema = z.iso.datetime({ offset: true, error: "Choisissez une nou
 
 /** Parent moves a session; reschedule_session keeps the duration and applies the window and daily limit. */
 export async function rescheduleSession(_prev: FormState, formData: FormData): Promise<FormState> {
-  const user = await requireParent();
+  const user = await requirePortalUser();
   const raw = readFields(formData, ["sessionId", "newStart"] as const);
   const id = sessionIdSchema.safeParse(raw.sessionId);
   if (!id.success) return { status: "error", message: "Cette séance est introuvable." };

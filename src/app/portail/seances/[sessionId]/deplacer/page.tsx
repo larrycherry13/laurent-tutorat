@@ -3,7 +3,7 @@ import { notFound, redirect } from "next/navigation";
 
 import { BackLink } from "@/components/layout/back-link";
 import { RescheduleForm } from "@/components/sessions/reschedule-form";
-import { requireParent } from "@/lib/auth/guards";
+import { requirePortalUser } from "@/lib/auth/guards";
 import { buildStartDays } from "@/lib/booking-days";
 import { formatDateTime, formatDuration, minutesBetween } from "@/lib/datetime";
 import { getAvailableStarts, getBookingSettings } from "@/queries/booking";
@@ -13,7 +13,7 @@ import { sessionIdSchema } from "@/validations/booking";
 export const metadata: Metadata = { title: "Déplacer la séance" };
 
 export default async function RescheduleSessionPage({ params }: PageProps<"/portail/seances/[sessionId]/deplacer">) {
-  await requireParent();
+  await requirePortalUser();
   const { sessionId } = await params;
   const id = sessionIdSchema.safeParse(sessionId);
   if (!id.success) notFound();

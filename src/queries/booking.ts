@@ -59,6 +59,14 @@ export async function getAvailableStarts(horizonDays: number, ignoreSessionId?: 
     .filter((option) => option.maxOnline > 0 || option.maxInPerson > 0);
 }
 
+/** The family's parent (self, or the parent of a student account): contact and address. */
+export async function getMyFamily() {
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("my_family");
+  if (error) throw error;
+  return data[0] ?? null;
+}
+
 /**
  * Minutes already booked by the signed-in parent (RLS: own sessions only), per local day,
  * from today on. Feeds the daily limit shown in the booking grid; book_sessions enforces it.

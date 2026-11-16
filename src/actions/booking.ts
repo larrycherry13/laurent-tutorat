@@ -5,7 +5,7 @@ import { redirect } from "next/navigation";
 import { after } from "next/server";
 
 import { sendBookingEmails } from "@/emails/send-booking-emails";
-import { requireParent } from "@/lib/auth/guards";
+import { requirePortalUser } from "@/lib/auth/guards";
 import { getGoogleBusyIntervals, overlapsBusy, syncSessionsToGoogle } from "@/lib/google/calendar";
 import { rpcErrorMessage } from "@/lib/errors";
 import { fieldErrorsFrom, readFields, type FormState } from "@/lib/forms";
@@ -26,13 +26,33 @@ function collapseSessionErrors(errors: Record<string, string>): Record<string, s
 }
 
 export async function bookSessions(_prev: FormState, formData: FormData): Promise<FormState> {
-  const user = await requireParent();
+  const user = await requirePortalUser();
   const raw = readFields(formData, ["studentId", "mode", "sessions", "message", "address", "postalCode"] as const);
   const values = { ...raw };
+  const supabase = await createClient();
+
+  // The family's parent: emails go to them, and in-person sessions take place at their address.
+  const { data: familyRows } = await supabase.rpc("my_family");
+  const family = familyRows?.[0];
+  if (!family) return { status: "error", message: rpcErrorMessage(null), values };
+
+  // A student account books with the address the parent saved (it cannot change it).
+  if (user.student) {
+    raw.address = family.address ?? "";
+    raw.postalCode = family.postal_code ?? "";
+  }
 
   const parsed = bookingSchema.safeParse(raw);
   if (!parsed.success) {
-    return { status: "error", fieldErrors: collapseSessionErrors(fieldErrorsFrom(parsed.error)), values };
+    const fieldErrors = collapseSessionErrors(fieldErrorsFrom(parsed.error));
+    if (user.student && (fieldErrors.address || fieldErrors.postalCode)) {
+      return {
+        status: "error",
+        message: "Pour une séance en personne, votre parent doit d'abord inscrire votre adresse dans son profil.",
+        values,
+      };
+    }
+    return { status: "error", fieldErrors, values };
   }
 
   const { studentId, mode, sessions, message, address, postalCode } = parsed.data;
@@ -52,10 +72,8 @@ export async function bookSessions(_prev: FormState, formData: FormData): Promis
     };
   }
 
-  const supabase = await createClient();
-
-  // book_sessions reads the address from the profile (column grant: address, postal_code).
-  if (mode === "in_person") {
+  // book_sessions reads the address from the parent's profile (column grant: address, postal_code).
+  if (mode === "in_person" && !user.student) {
     const { error: profileError } = await supabase
       .from("profiles")
       .update({ address, postal_code: postalCode })
@@ -80,7 +98,7 @@ export async function bookSessions(_prev: FormState, formData: FormData): Promis
   }
 
   const [studentResult, settingsResult] = await Promise.all([
-    supabase.from("students").select("first_name, last_name").eq("id", studentId).single(),
+    supabase.from("students").select("first_name, last_name, email").eq("id", studentId).single(),
     supabase.from("app_settings").select("interac_email, in_person_address, cancellation_window_hours, late_cancellation_fee_percent").maybeSingle(),
   ]);
   const student = studentResult.data;
@@ -102,8 +120,9 @@ export async function bookSessions(_prev: FormState, formData: FormData): Promis
           location: s.location,
         })),
         parentMessage: message,
-        student: { firstName: student.first_name, lastName: student.last_name },
-        parent: { fullName: user.profile.full_name, email: user.email, phone: user.profile.phone },
+        student: { firstName: student.first_name, lastName: student.last_name, email: student.email },
+        parent: { fullName: family.full_name, email: family.email, phone: family.phone },
+        bookedByStudent: user.student !== null,
         settings: {
           interacEmail: settings.interac_email,
           inPersonAddress: settings.in_person_address,

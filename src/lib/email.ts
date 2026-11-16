@@ -10,6 +10,8 @@ type SendEmailInput = {
   subject: string;
   react: React.ReactElement;
   replyTo?: string;
+  /** Copy (e.g. the student's own address on their session emails). Ignored when empty or equal to `to`. */
+  cc?: string | null;
 };
 
 let transporter: Transporter | null = null;
@@ -26,7 +28,7 @@ function getTransporter(user: string, pass: string): Transporter {
  * Single entry point for every transactional email (swap the transport here to move to Resend).
  * Never throws: email delivery must not undo or block the action that triggered it.
  */
-export async function sendEmail({ to, subject, react, replyTo }: SendEmailInput): Promise<boolean> {
+export async function sendEmail({ to, subject, react, replyTo, cc }: SendEmailInput): Promise<boolean> {
   const env = getEmailEnv();
   if (!env) {
     console.warn("[email] GMAIL_USER / GMAIL_APP_PASSWORD missing: email not sent.", { subject });
@@ -38,6 +40,7 @@ export async function sendEmail({ to, subject, react, replyTo }: SendEmailInput)
     await getTransporter(env.gmailUser, env.gmailAppPassword).sendMail({
       from: { name: "Laurent Tutorat", address: env.gmailUser },
       to,
+      cc: cc && cc.toLowerCase() !== to.toLowerCase() ? cc : undefined,
       replyTo,
       subject,
       html,

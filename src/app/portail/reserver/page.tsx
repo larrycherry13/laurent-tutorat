@@ -3,10 +3,10 @@ import type { Metadata } from "next";
 import { BookingForm } from "@/components/booking/booking-form";
 import { BackLink } from "@/components/layout/back-link";
 import { AddStudentLink } from "@/components/students/add-student-link";
-import { requireParent } from "@/lib/auth/guards";
+import { requirePortalUser } from "@/lib/auth/guards";
 import { cancellationPolicyText } from "@/lib/booking";
 import { buildStartDays } from "@/lib/booking-days";
-import { getAvailableStarts, getBookingSettings, getMyBookedMinutesByDay } from "@/queries/booking";
+import { getAvailableStarts, getBookingSettings, getMyFamily, getMyBookedMinutesByDay } from "@/queries/booking";
 import { listMyStudents } from "@/queries/students";
 
 export const metadata: Metadata = { title: "Réserver une séance" };
@@ -16,8 +16,8 @@ function Notice({ children }: { children: React.ReactNode }) {
 }
 
 export default async function BookingPage() {
-  const user = await requireParent();
-  const [students, settings] = await Promise.all([listMyStudents(), getBookingSettings()]);
+  const user = await requirePortalUser();
+  const [students, settings, family] = await Promise.all([listMyStudents(), getBookingSettings(), getMyFamily()]);
 
   const header = (
     <>
@@ -75,7 +75,8 @@ export default async function BookingPage() {
           travelBufferMinutes={settings.travel_buffer_minutes}
           bookedMinutesByDay={bookedMinutesByDay}
           travelFee={{ cents: settings.travel_fee_cents, freePrefixes: settings.travel_fee_free_prefixes }}
-          savedAddress={{ address: user.profile.address ?? "", postalCode: user.profile.postal_code ?? "" }}
+          savedAddress={{ address: family?.address ?? "", postalCode: family?.postal_code ?? "" }}
+          addressEditable={!user.student}
           cancellationPolicy={cancellationPolicyText(
             settings.cancellation_window_hours,
             settings.late_cancellation_fee_percent,

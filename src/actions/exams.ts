@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 
-import { requireParent } from "@/lib/auth/guards";
+import { requirePortalUser } from "@/lib/auth/guards";
 import { monthKeyOf } from "@/lib/datetime";
 import { fieldErrorsFrom, readFields, type FormState } from "@/lib/forms";
 import { createClient } from "@/lib/supabase/server";
@@ -51,7 +51,7 @@ function backToCalendar(dateKey: string): never {
 }
 
 export async function createExam(_prev: FormState, formData: FormData): Promise<FormState> {
-  await requireParent();
+  const user = await requirePortalUser();
   const values = readFields(formData, FIELDS);
 
   const parsed = examSchema.safeParse(values);
@@ -63,15 +63,16 @@ export async function createExam(_prev: FormState, formData: FormData): Promise<
   const studentError = await checkStudent(supabase, parsed.data);
   if (studentError) return { status: "error", fieldErrors: studentError, values };
 
-  // parent_id defaults to auth.uid(); the composite FK ties the exam to this parent's child.
-  const { error } = await supabase.from("exams").insert(toRow(parsed.data));
+  // The family's parent (self, or the parent of a student account); the composite FK ties the exam
+  // to that parent's child and RLS limits a student account to its own child.
+  const { error } = await supabase.from("exams").insert({ ...toRow(parsed.data), parent_id: user.familyParentId });
   if (error) return { status: "error", message: GENERIC_ERROR, values };
 
   backToCalendar(parsed.data.examDate);
 }
 
 export async function updateExam(_prev: FormState, formData: FormData): Promise<FormState> {
-  await requireParent();
+  await requirePortalUser();
   const values = readFields(formData, FIELDS);
 
   const id = examIdSchema.safeParse(formData.get("examId"));
@@ -94,7 +95,7 @@ export async function updateExam(_prev: FormState, formData: FormData): Promise<
 }
 
 export async function deleteExam(_prev: FormState, formData: FormData): Promise<FormState> {
-  await requireParent();
+  await requirePortalUser();
 
   const id = examIdSchema.safeParse(formData.get("examId"));
   if (!id.success) return { status: "error", message: "Cet examen est introuvable." };

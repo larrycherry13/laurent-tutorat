@@ -36,6 +36,15 @@ const RPC_MESSAGES: Record<string, string> = {
   MODE_NOT_ALLOWED: "Ce format (en ligne ou en personne) n'est pas offert pour ce créneau.",
   DAILY_LIMIT_EXCEEDED:
     "La limite d'heures de tutorat par jour est atteinte pour cette journée. Choisissez une autre journée ou une séance plus courte.",
+  LATE_CANCELLATION_PARENT_ONLY:
+    "La séance commence dans moins de 24 h : des frais d'annulation s'appliquent et seul votre parent peut confirmer cette annulation.",
+  STUDENT_EMAIL_MISSING: "Ajoutez d'abord le courriel de l'élève dans son profil.",
+  STUDENT_ALREADY_LINKED: "Cet élève a déjà son propre accès.",
+  INVITE_INVALID: "Cette invitation n'est plus valide. Demandez à votre parent de vous en envoyer une nouvelle.",
+  INVITE_EMAIL_MISMATCH:
+    "Vous êtes connecté avec un autre courriel que celui de l'invitation. Déconnectez-vous, puis créez votre compte avec le courriel de l'invitation.",
+  ACCOUNT_NOT_ELIGIBLE:
+    "Ce compte est déjà utilisé comme compte parent. Créez un nouveau compte avec le courriel de l'invitation.",
   ADDRESS_REQUIRED: "Indiquez votre adresse et votre code postal pour une séance en personne.",
   INVALID_DURATION: "Une séance dure de 1 h à 3 h, par tranches de 30 minutes.",
   INVALID_BOOKING: "Cette réservation n'est pas valide. Rechargez la page et choisissez à nouveau vos plages.",

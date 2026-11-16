@@ -14,9 +14,11 @@ type ProfileFormProps = {
   phone: string | null;
   address: string | null;
   postalCode: string | null;
+  /** Parents only: in-person sessions take place at the parent's address. */
+  showAddress: boolean;
 };
 
-export function ProfileForm({ fullName, phone, address, postalCode }: ProfileFormProps) {
+export function ProfileForm({ fullName, phone, address, postalCode, showAddress }: ProfileFormProps) {
   const [state, action] = useActionState(updateProfile, initialFormState);
   const v = state.values;
 
@@ -39,6 +41,8 @@ export function ProfileForm({ fullName, phone, address, postalCode }: ProfileFor
         defaultValue={v?.phone ?? phone ?? ""}
         error={state.fieldErrors?.phone}
       />
+      {showAddress ? (
+      <>
       <TextField
         name="address"
         label="Adresse (facultatif)"
@@ -57,6 +61,8 @@ export function ProfileForm({ fullName, phone, address, postalCode }: ProfileFor
         defaultValue={v?.postalCode ?? postalCode ?? ""}
         error={state.fieldErrors?.postalCode}
       />
+      </>
+      ) : null}
       <SubmitButton pendingLabel="Enregistrement…">Enregistrer</SubmitButton>
     </form>
   );

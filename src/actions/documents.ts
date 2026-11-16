@@ -4,37 +4,42 @@ import { revalidatePath } from "next/cache";
 import { after } from "next/server";
 
 import { sendDocumentUploadedNotice } from "@/emails/admin-notices";
-import { requireParent } from "@/lib/auth/guards";
+import { requirePortalUser } from "@/lib/auth/guards";
 import { DOCUMENTS_BUCKET } from "@/lib/documents";
 import type { FormState } from "@/lib/forms";
 import { createClient } from "@/lib/supabase/server";
-import { documentIdSchema, documentRecordSchema, type DocumentRecordInput } from "@/validations/documents";
+import { documentBatchSchema, documentIdSchema, type DocumentBatchInput } from "@/validations/documents";
 
 const GENERIC_ERROR = "L'envoi n'a pas fonctionné. Réessayez dans quelques instants.";
 
 /**
- * Records a file the browser just uploaded to Storage (its own folder, enforced by Storage RLS).
- * On any failure the uploaded object is removed so no orphan file stays in the bucket.
+ * Records the files the browser just uploaded to Storage (the family folder of one child,
+ * enforced by Storage RLS). All or nothing: on any failure the uploaded objects are removed
+ * so no orphan file stays in the bucket. One notification for the whole sending.
  */
-export async function recordDocument(input: DocumentRecordInput): Promise<FormState> {
-  const user = await requireParent();
+export async function recordDocuments(input: DocumentBatchInput): Promise<FormState> {
+  const user = await requirePortalUser();
   const supabase = await createClient();
+  const folder = `${user.familyParentId}/`;
 
-  const removeUpload = async () => {
-    if (typeof input.storagePath === "string" && input.storagePath.startsWith(`${user.id}/`)) {
-      await supabase.storage.from(DOCUMENTS_BUCKET).remove([input.storagePath]);
-    }
+  const removeUploads = async () => {
+    const paths = Array.isArray(input?.files)
+      ? input.files
+          .map((file) => file?.storagePath)
+          .filter((path): path is string => typeof path === "string" && path.startsWith(folder))
+      : [];
+    if (paths.length > 0) await supabase.storage.from(DOCUMENTS_BUCKET).remove(paths);
   };
 
-  const parsed = documentRecordSchema.safeParse(input);
+  const parsed = documentBatchSchema.safeParse(input);
   if (!parsed.success) {
-    await removeUpload();
+    await removeUploads();
     return { status: "error", message: parsed.error.issues[0]?.message ?? GENERIC_ERROR };
   }
   const d = parsed.data;
 
-  if (!d.storagePath.startsWith(`${user.id}/${d.studentId}/`)) {
-    await removeUpload();
+  if (!d.files.every((file) => file.storagePath.startsWith(`${folder}${d.studentId}/`))) {
+    await removeUploads();
     return { status: "error", message: GENERIC_ERROR };
   }
 
@@ -45,20 +50,23 @@ export async function recordDocument(input: DocumentRecordInput): Promise<FormSt
     .is("archived_at", null)
     .maybeSingle();
   if (!student) {
-    await removeUpload();
+    await removeUploads();
     return { status: "error", message: "Choisissez l'enfant concerné." };
   }
 
-  const { error } = await supabase.from("documents").insert({
-    student_id: d.studentId,
-    storage_path: d.storagePath,
-    file_name: d.fileName,
-    mime_type: d.mimeType,
-    size_bytes: d.sizeBytes,
-    note: d.note,
-  });
+  const { error } = await supabase.from("documents").insert(
+    d.files.map((file) => ({
+      student_id: d.studentId,
+      parent_id: user.familyParentId,
+      storage_path: file.storagePath,
+      file_name: file.fileName,
+      mime_type: file.mimeType,
+      size_bytes: file.sizeBytes,
+      note: d.note,
+    })),
+  );
   if (error) {
-    await removeUpload();
+    await removeUploads();
     return { status: "error", message: GENERIC_ERROR };
   }
 
@@ -68,18 +76,24 @@ export async function recordDocument(input: DocumentRecordInput): Promise<FormSt
       studentFullName: `${student.first_name} ${student.last_name}`,
       parentName: user.profile.full_name,
       parentEmail: user.email,
-      fileName: d.fileName,
+      fileNames: d.files.map((file) => file.fileName),
       note: d.note,
     }),
   );
 
   revalidatePath("/portail/documents");
   revalidatePath("/admin/eleves", "layout");
-  return { status: "success", message: `« ${d.fileName} » a été envoyé. Laurent y a maintenant accès.` };
+  return {
+    status: "success",
+    message:
+      d.files.length > 1
+        ? `${d.files.length} documents envoyés. Laurent y a maintenant accès.`
+        : `« ${d.files[0].fileName} » a été envoyé. Laurent y a maintenant accès.`,
+  };
 }
 
 export async function deleteDocument(_prev: FormState, formData: FormData): Promise<FormState> {
-  await requireParent();
+  await requirePortalUser();
   const id = documentIdSchema.safeParse(formData.get("documentId"));
   if (!id.success) return { status: "error", message: "Document introuvable." };
 

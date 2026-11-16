@@ -22,8 +22,10 @@ export type BookingEmailData = {
     location: string | null;
   }[];
   parentMessage: string | null;
-  student: { firstName: string; lastName: string };
+  student: { firstName: string; lastName: string; email: string | null };
   parent: { fullName: string; email: string; phone: string | null };
+  /** The student booked from their own account (the parent is still the recipient). */
+  bookedByStudent: boolean;
   settings: {
     interacEmail: string;
     inPersonAddress: string | null;
@@ -61,7 +63,10 @@ export async function sendBookingEmails(data: BookingEmailData): Promise<void> {
   await Promise.all([
     sendEmail({
       to: parent.email,
-      subject: sessions.length > 1 ? `Séances confirmées : ${subjectSuffix}` : `Séance confirmée : ${first}`,
+      cc: student.email,
+      subject:
+        (data.bookedByStudent ? `${student.firstName} a réservé · ` : "") +
+        (sessions.length > 1 ? `Séances confirmées : ${subjectSuffix}` : `Séance confirmée : ${first}`),
       replyTo: adminEmail ?? undefined,
       react: (
         <BookingConfirmationEmail
@@ -80,7 +85,7 @@ export async function sendBookingEmails(data: BookingEmailData): Promise<void> {
     adminEmail
       ? sendEmail({
           to: adminEmail,
-          subject: `Nouvelle réservation : ${studentFullName}, ${subjectSuffix}`,
+          subject: `Nouvelle réservation${data.bookedByStudent ? " (par l'élève)" : ""} : ${studentFullName}, ${subjectSuffix}`,
           replyTo: parent.email,
           react: (
             <BookingNotificationEmail

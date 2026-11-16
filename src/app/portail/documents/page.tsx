@@ -6,7 +6,7 @@ import { DocumentUploadForm } from "@/components/documents/upload-form";
 import { ActionButton } from "@/components/forms/action-button";
 import { AddStudentLink } from "@/components/students/add-student-link";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { requireParent } from "@/lib/auth/guards";
+import { requirePortalUser } from "@/lib/auth/guards";
 import { formatDate } from "@/lib/datetime";
 import { formatFileSize } from "@/lib/documents";
 import { listMyDocuments } from "@/queries/documents";
@@ -15,7 +15,7 @@ import { listMyStudents } from "@/queries/students";
 export const metadata: Metadata = { title: "Documents" };
 
 export default async function ParentDocumentsPage() {
-  const user = await requireParent();
+  const user = await requirePortalUser();
   const [students, documents] = await Promise.all([listMyStudents(), listMyDocuments()]);
 
   return (
@@ -39,7 +39,7 @@ export default async function ParentDocumentsPage() {
               <AddStudentLink />
             </div>
           ) : (
-            <DocumentUploadForm userId={user.id} students={students.map((s) => ({ id: s.id, firstName: s.first_name }))} />
+            <DocumentUploadForm familyParentId={user.familyParentId} students={students.map((s) => ({ id: s.id, firstName: s.first_name }))} />
           )}
         </CardContent>
       </Card>

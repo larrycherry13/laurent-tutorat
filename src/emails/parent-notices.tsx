@@ -15,6 +15,8 @@ const linkStyle = { color: "#2563eb" } as const;
 // -----------------------------------------------------------------------------
 type TutorCancellation = {
   parentEmail: string;
+  /** The student's own address (students.email), copied on the email. */
+  studentEmail: string | null;
   parentFirstName: string;
   studentFirstName: string;
   startsAt: string;
@@ -57,6 +59,7 @@ function TutorCancellationEmail(props: TutorCancellation & { bookingUrl: string 
 export async function sendTutorCancellation(data: TutorCancellation): Promise<void> {
   await sendEmail({
     to: data.parentEmail,
+    cc: data.studentEmail,
     replyTo: adminNotificationAddress() ?? undefined,
     subject: `Séance annulée : ${formatDateTime(data.startsAt)}`,
     react: <TutorCancellationEmail {...data} bookingUrl={`${publicEnv.NEXT_PUBLIC_SITE_URL}/portail/reserver`} />,
@@ -68,6 +71,8 @@ export async function sendTutorCancellation(data: TutorCancellation): Promise<vo
 // -----------------------------------------------------------------------------
 type ReportPublished = {
   parentEmail: string;
+  /** The student's own address (students.email), copied on the email. */
+  studentEmail: string | null;
   parentFirstName: string;
   studentFirstName: string;
   startsAt: string;
@@ -97,6 +102,7 @@ function ReportPublishedEmail(props: ReportPublished & { url: string }) {
 export async function sendReportPublished(data: ReportPublished & { sessionId: string }): Promise<void> {
   await sendEmail({
     to: data.parentEmail,
+    cc: data.studentEmail,
     replyTo: adminNotificationAddress() ?? undefined,
     subject: `Compte-rendu de la séance de ${data.studentFirstName}`,
     react: <ReportPublishedEmail {...data} url={`${publicEnv.NEXT_PUBLIC_SITE_URL}/portail/seances/${data.sessionId}`} />,

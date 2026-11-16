@@ -5,7 +5,7 @@ import { notFound } from "next/navigation";
 
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { requireParent } from "@/lib/auth/guards";
+import { requirePortalUser } from "@/lib/auth/guards";
 import { cancellationPolicyText } from "@/lib/booking";
 import { SESSION_MODE_LABELS } from "@/lib/catalog";
 import { formatDateTime, formatDuration, minutesBetween } from "@/lib/datetime";
@@ -16,7 +16,7 @@ import { sessionIdListSchema } from "@/validations/booking";
 export const metadata: Metadata = { title: "Séance réservée" };
 
 export default async function BookingConfirmationPage({ searchParams }: PageProps<"/portail/reserver/confirmation">) {
-  await requireParent();
+  const user = await requirePortalUser();
   const { seances } = await searchParams;
 
   const ids = sessionIdListSchema.safeParse(typeof seances === "string" ? seances : "");
@@ -69,7 +69,11 @@ export default async function BookingConfirmationPage({ searchParams }: PageProp
         </CardContent>
       </Card>
 
-      {settings ? (
+      {user.student ? (
+        <p className="text-base text-muted-foreground">
+          Votre parent a reçu la confirmation et les instructions de paiement par courriel.
+        </p>
+      ) : settings ? (
         <Card className="border-primary/30">
           <CardHeader>
             <CardTitle className="text-lg">Paiement par virement Interac</CardTitle>

@@ -17,16 +17,22 @@ type DocumentUploaded = {
   studentFullName: string;
   parentName: string;
   parentEmail: string;
-  fileName: string;
+  fileNames: string[];
   note: string | null;
 };
 
 function DocumentUploadedEmail(props: DocumentUploaded & { url: string }) {
   return (
-    <EmailLayout preview={`${props.studentFullName} : ${props.fileName}`} title="Nouveau document déposé">
+    <EmailLayout
+      preview={`${props.studentFullName} : ${props.fileNames.length > 1 ? `${props.fileNames.length} documents` : props.fileNames[0]}`}
+      title={props.fileNames.length > 1 ? `${props.fileNames.length} nouveaux documents` : "Nouveau document déposé"}
+    >
       <Section style={emailBox}>
         <EmailRow label="Élève">{props.studentFullName}</EmailRow>
-        <EmailRow label="Fichier">{props.fileName}</EmailRow>
+        <EmailRow label={props.fileNames.length > 1 ? "Fichiers" : "Fichier"}>
+          {props.fileNames.slice(0, 20).join(", ")}
+          {props.fileNames.length > 20 ? ` et ${props.fileNames.length - 20} autres` : ""}
+        </EmailRow>
         <EmailRow label="Parent">
           {props.parentName || "Non précisé"} ({props.parentEmail})
         </EmailRow>
@@ -47,7 +53,10 @@ export async function sendDocumentUploadedNotice(data: DocumentUploaded): Promis
   await sendEmail({
     to,
     replyTo: data.parentEmail,
-    subject: `Nouveau document : ${data.studentFullName}, ${data.fileName}`,
+    subject:
+      data.fileNames.length > 1
+        ? `${data.fileNames.length} nouveaux documents : ${data.studentFullName}`
+        : `Nouveau document : ${data.studentFullName}, ${data.fileNames[0]}`,
     react: <DocumentUploadedEmail {...data} url={`${publicEnv.NEXT_PUBLIC_SITE_URL}/admin/eleves/${data.studentId}`} />,
   });
 }

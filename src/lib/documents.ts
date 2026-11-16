@@ -3,6 +3,9 @@
 
 export const DOCUMENTS_BUCKET = "documents";
 export const MAX_DOCUMENT_BYTES = 20 * 1024 * 1024;
+/** One sending: up to 100 files and 200 MB in total (each file still 20 MB at most). */
+export const MAX_FILES_PER_UPLOAD = 100;
+export const MAX_UPLOAD_TOTAL_BYTES = 200 * 1024 * 1024;
 
 /** Executables and scripts are refused: everything else (PDF, photos, Word, Excel…) is accepted. */
 const BLOCKED_EXTENSIONS = new Set([
@@ -36,6 +39,16 @@ export function formatFileSize(bytes: number): string {
   if (bytes < 1024) return `${bytes} o`;
   if (bytes < 1024 * 1024) return `${Math.round(bytes / 1024)} Ko`;
   return `${(bytes / (1024 * 1024)).toFixed(1).replace(".", ",")} Mo`;
+}
+
+/** Problem with a whole selection (count, total size), in French, or null. */
+export function uploadBatchProblem(files: readonly { size: number }[]): string | null {
+  if (files.length > MAX_FILES_PER_UPLOAD) return `${MAX_FILES_PER_UPLOAD} fichiers au maximum par envoi.`;
+  const total = files.reduce((sum, file) => sum + file.size, 0);
+  if (total > MAX_UPLOAD_TOTAL_BYTES) {
+    return `${formatFileSize(total)} au total : 200 Mo au maximum par envoi. Envoyez le reste en une deuxième fois.`;
+  }
+  return null;
 }
 
 /** Problem with a file before upload, in French, or null when it is acceptable. */

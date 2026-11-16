@@ -2,13 +2,16 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
+import { after } from "next/server";
 
-import { requireParent } from "@/lib/auth/guards";
+import { sendStudentInvite } from "@/emails/student-invite";
+import { requireParent, type PortalUser } from "@/lib/auth/guards";
+import { rpcErrorMessage } from "@/lib/errors";
 import { fieldErrorsFrom, readFields, type FormState } from "@/lib/forms";
 import { createClient } from "@/lib/supabase/server";
 import { studentIdSchema, studentSchema, type StudentInput } from "@/validations/students";
 
-const TEXT_FIELDS = ["firstName", "lastName", "gradeLevel", "mathTrack", "school", "difficulties", "goals"] as const;
+const TEXT_FIELDS = ["firstName", "lastName", "gradeLevel", "mathTrack", "school", "email", "difficulties", "goals"] as const;
 
 const GENERIC_ERROR = "L'enregistrement n'a pas fonctionné. Réessayez dans quelques instants.";
 const CHECK_VIOLATION = "23514";
@@ -29,9 +32,36 @@ function toRow(data: StudentInput) {
     math_track: data.mathTrack,
     subjects: data.subjects,
     school: data.school,
+    email: data.email,
     difficulties: data.difficulties,
     goals: data.goals,
   };
+}
+
+type ServerSupabase = Awaited<ReturnType<typeof createClient>>;
+
+/**
+ * Creates an invitation for the child's own account and emails it to students.email.
+ * create_student_invite checks ownership, the email and that no account is linked yet.
+ * Returns an error message, or null when the invitation is on its way.
+ */
+async function inviteStudent(supabase: ServerSupabase, user: PortalUser, studentId: string): Promise<string | null> {
+  const { data: token, error } = await supabase.rpc("create_student_invite", { p_student_id: studentId });
+  if (error || !token) return rpcErrorMessage(error);
+
+  const { data: student } = await supabase.from("students").select("first_name, email").eq("id", studentId).single();
+  if (!student?.email) return rpcErrorMessage({ message: "STUDENT_EMAIL_MISSING" });
+
+  const email = student.email;
+  after(() =>
+    sendStudentInvite({
+      studentEmail: email,
+      studentFirstName: student.first_name,
+      parentName: user.profile.full_name,
+      token,
+    }),
+  );
+  return null;
 }
 
 function refreshStudentPages() {
@@ -43,7 +73,7 @@ function refreshStudentPages() {
 // Create
 // -----------------------------------------------------------------------------
 export async function createStudent(_prev: FormState, formData: FormData): Promise<FormState> {
-  await requireParent();
+  const user = await requireParent();
   const { raw, values } = readStudentForm(formData);
 
   const parsed = studentSchema.safeParse(raw);
@@ -53,7 +83,7 @@ export async function createStudent(_prev: FormState, formData: FormData): Promi
 
   const supabase = await createClient();
   // parent_id defaults to auth.uid(); RLS rejects any other value.
-  const { error } = await supabase.from("students").insert(toRow(parsed.data));
+  const { data: created, error } = await supabase.from("students").insert(toRow(parsed.data)).select("id").single();
 
   if (error) {
     return {
@@ -63,6 +93,9 @@ export async function createStudent(_prev: FormState, formData: FormData): Promi
     };
   }
 
+  // With the child's email, the child is invited to create their own access right away.
+  if (parsed.data.email) await inviteStudent(supabase, user, created.id);
+
   refreshStudentPages();
   redirect("/portail/eleves");
 }
@@ -71,7 +104,7 @@ export async function createStudent(_prev: FormState, formData: FormData): Promi
 // Update
 // -----------------------------------------------------------------------------
 export async function updateStudent(_prev: FormState, formData: FormData): Promise<FormState> {
-  await requireParent();
+  const user = await requireParent();
   const { raw, values } = readStudentForm(formData);
 
   const id = studentIdSchema.safeParse(formData.get("studentId"));
@@ -85,6 +118,7 @@ export async function updateStudent(_prev: FormState, formData: FormData): Promi
   }
 
   const supabase = await createClient();
+  const { data: before } = await supabase.from("students").select("email, user_id").eq("id", id.data).maybeSingle();
   const { data, error } = await supabase
     .from("students")
     .update(toRow(parsed.data))
@@ -101,6 +135,11 @@ export async function updateStudent(_prev: FormState, formData: FormData): Promi
   }
   if (data.length === 0) {
     return { status: "error", message: "Ce profil est introuvable ou a été retiré.", values };
+  }
+
+  // New (or changed) child email and no access yet: send the invitation.
+  if (parsed.data.email && !before?.user_id && parsed.data.email !== before?.email) {
+    await inviteStudent(supabase, user, id.data);
   }
 
   refreshStudentPages();
@@ -153,4 +192,33 @@ export async function archiveStudent(_prev: FormState, formData: FormData): Prom
 
   refreshStudentPages();
   redirect("/portail/eleves");
+}
+
+// -----------------------------------------------------------------------------
+// Student access (the child's own account)
+// -----------------------------------------------------------------------------
+export async function resendStudentInvite(_prev: FormState, formData: FormData): Promise<FormState> {
+  const user = await requireParent();
+  const id = studentIdSchema.safeParse(formData.get("studentId"));
+  if (!id.success) return { status: "error", message: "Ce profil est introuvable." };
+
+  const supabase = await createClient();
+  const problem = await inviteStudent(supabase, user, id.data);
+  if (problem) return { status: "error", message: problem };
+
+  revalidatePath(`/portail/eleves/${id.data}`);
+  return { status: "success", message: "Invitation envoyée. Le lien est valide pendant 14 jours." };
+}
+
+export async function revokeStudentAccess(_prev: FormState, formData: FormData): Promise<FormState> {
+  await requireParent();
+  const id = studentIdSchema.safeParse(formData.get("studentId"));
+  if (!id.success) return { status: "error", message: "Ce profil est introuvable." };
+
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("revoke_student_access", { p_student_id: id.data });
+  if (error) return { status: "error", message: rpcErrorMessage(error) };
+
+  refreshStudentPages();
+  return { status: "success", message: "Accès retiré. Votre enfant ne peut plus se connecter à votre portail." };
 }

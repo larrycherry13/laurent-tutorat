@@ -5,13 +5,13 @@ import { requestAccountDeletion } from "@/actions/profile";
 import { ActionButton } from "@/components/forms/action-button";
 import { PasswordForm, ProfileForm } from "@/components/profile/profile-forms";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { requireParent } from "@/lib/auth/guards";
+import { requirePortalUser } from "@/lib/auth/guards";
 import { formatDate } from "@/lib/datetime";
 
 export const metadata: Metadata = { title: "Mon profil" };
 
 export default async function ProfilePage() {
-  const user = await requireParent();
+  const user = await requirePortalUser();
   const { profile } = user;
 
   return (
@@ -31,6 +31,7 @@ export default async function ProfilePage() {
             phone={profile.phone}
             address={profile.address}
             postalCode={profile.postal_code}
+            showAddress={!user.student}
           />
         </CardContent>
       </Card>

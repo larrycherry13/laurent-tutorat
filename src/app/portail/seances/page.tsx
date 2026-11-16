@@ -3,7 +3,7 @@ import { ChevronRight, FileText } from "lucide-react";
 import Link from "next/link";
 
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { requireParent } from "@/lib/auth/guards";
+import { requirePortalUser } from "@/lib/auth/guards";
 import { PAYMENT_STATUS_LABELS, SESSION_MODE_LABELS, sessionStatusLabel } from "@/lib/catalog";
 import { formatDateTime, formatDuration, minutesBetween } from "@/lib/datetime";
 import { formatCents } from "@/lib/money";
@@ -13,7 +13,7 @@ export const metadata: Metadata = { title: "Mes séances" };
 
 type Row = Awaited<ReturnType<typeof listMySessions>>["upcoming"][number];
 
-function SessionRow({ session, past }: { session: Row; past?: boolean }) {
+function SessionRow({ session, past, showPayment }: { session: Row; past?: boolean; showPayment: boolean }) {
   const hasReport = Boolean(session.session_reports?.published_at);
   return (
     <Link href={`/portail/seances/${session.id}`} className="flex items-center gap-3 rounded-lg border p-4 hover:bg-accent">
@@ -24,7 +24,7 @@ function SessionRow({ session, past }: { session: Row; past?: boolean }) {
           {SESSION_MODE_LABELS[session.mode]}
           {past ? ` · ${sessionStatusLabel(session.status, session.cancellation_fee_cents)}` : ""}
         </span>
-        {session.amount_due_cents > 0 && session.payment_status === "pending" ? (
+        {showPayment && session.amount_due_cents > 0 && session.payment_status === "pending" ? (
           <span className="text-sm font-medium text-amber-700 dark:text-amber-400">
             {formatCents(session.amount_due_cents)} · {PAYMENT_STATUS_LABELS.pending}
           </span>
@@ -41,8 +41,10 @@ function SessionRow({ session, past }: { session: Row; past?: boolean }) {
 }
 
 export default async function ParentSessionsPage() {
-  await requireParent();
+  const user = await requirePortalUser();
   const { upcoming, past } = await listMySessions();
+  // Payments are the parent's business; a student account sees its sessions only.
+  const showPayment = user.student === null;
 
   return (
     <div className="grid gap-6">
@@ -59,7 +61,7 @@ export default async function ParentSessionsPage() {
             <ul className="grid gap-2">
               {upcoming.map((s) => (
                 <li key={s.id}>
-                  <SessionRow session={s} />
+                  <SessionRow session={s} showPayment={showPayment} />
                 </li>
               ))}
             </ul>
@@ -78,7 +80,7 @@ export default async function ParentSessionsPage() {
             <ul className="grid gap-2">
               {past.map((s) => (
                 <li key={s.id}>
-                  <SessionRow session={s} past />
+                  <SessionRow session={s} past showPayment={showPayment} />
                 </li>
               ))}
             </ul>

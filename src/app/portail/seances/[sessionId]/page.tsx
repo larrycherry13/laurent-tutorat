@@ -8,7 +8,7 @@ import { CancelSessionButton } from "@/components/sessions/cancel-session-button
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { requireParent } from "@/lib/auth/guards";
+import { requirePortalUser } from "@/lib/auth/guards";
 import { sessionLateFeeCents } from "@/lib/booking";
 import { PAYMENT_STATUS_LABELS, SESSION_MODE_LABELS, sessionStatusLabel } from "@/lib/catalog";
 import { formatDateTime, formatDuration, formatTime, minutesBetween } from "@/lib/datetime";
@@ -30,7 +30,7 @@ function ReportBlock({ title, text }: { title: string; text: string | null }) {
 }
 
 export default async function ParentSessionPage({ params, searchParams }: PageProps<"/portail/seances/[sessionId]">) {
-  await requireParent();
+  const user = await requirePortalUser();
   const [{ sessionId }, { deplacee }] = await Promise.all([params, searchParams]);
   const id = sessionIdSchema.safeParse(sessionId);
   if (!id.success) notFound();
@@ -67,7 +67,7 @@ export default async function ParentSessionPage({ params, searchParams }: PagePr
         </p>
         <p className="text-base font-medium">
           {sessionStatusLabel(session.status, session.cancellation_fee_cents)}
-          {session.amount_due_cents > 0
+          {session.amount_due_cents > 0 && !user.student
             ? ` · ${formatCents(session.amount_due_cents)} · ${PAYMENT_STATUS_LABELS[session.payment_status]}`
             : ""}
         </p>
@@ -129,6 +129,7 @@ export default async function ParentSessionPage({ params, searchParams }: PagePr
             <CancelSessionButton
               sessionId={session.id}
               label={formatDateTime(session.starts_at)}
+              studentAccount={user.student !== null}
               lateFee={
                 isLate && feePercent > 0
                   ? {

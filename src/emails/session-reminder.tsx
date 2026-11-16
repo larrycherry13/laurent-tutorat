@@ -11,6 +11,8 @@ import { publicEnv } from "@/lib/env";
 export type ReminderData = {
   sessionId: string;
   parentEmail: string;
+  /** The student's own address (students.email), copied on the email. */
+  studentEmail: string | null;
   parentFirstName: string;
   studentFirstName: string;
   startsAt: string;
@@ -60,6 +62,7 @@ function ReminderEmail(props: ReminderData & { sessionUrl: string }) {
 export function sendSessionReminder(data: ReminderData): Promise<boolean> {
   return sendEmail({
     to: data.parentEmail,
+    cc: data.studentEmail,
     replyTo: adminNotificationAddress() ?? undefined,
     subject: `Rappel : séance de ${data.studentFirstName}, ${formatDateTime(data.startsAt)}`,
     react: <ReminderEmail {...data} sessionUrl={`${publicEnv.NEXT_PUBLIC_SITE_URL}/portail/seances/${data.sessionId}`} />,

@@ -85,7 +85,7 @@ export async function adminCancelSession(_prev: FormState, formData: FormData): 
 
   const { data: student } = await supabase
     .from("students")
-    .select("first_name, parent:profiles(full_name, email)")
+    .select("first_name, email, parent:profiles(full_name, email)")
     .eq("id", session.student_id)
     .maybeSingle();
 
@@ -94,6 +94,7 @@ export async function adminCancelSession(_prev: FormState, formData: FormData): 
     after(() =>
       sendTutorCancellation({
         parentEmail: parent.email,
+        studentEmail: student.email,
         parentFirstName: parent.full_name.split(" ")[0] || "bonjour",
         studentFirstName: student.first_name,
         startsAt: session.starts_at,
@@ -164,7 +165,7 @@ export async function saveSessionReport(_prev: FormState, formData: FormData): P
   if (newlyPublished) {
     const { data: session } = await supabase
       .from("sessions")
-      .select("starts_at, students(first_name, parent:profiles(full_name, email))")
+      .select("starts_at, students(first_name, email, parent:profiles(full_name, email))")
       .eq("id", id.data)
       .maybeSingle();
     const parent = session?.students?.parent;
@@ -173,6 +174,7 @@ export async function saveSessionReport(_prev: FormState, formData: FormData): P
         sendReportPublished({
           sessionId: id.data,
           parentEmail: parent.email,
+          studentEmail: session.students?.email ?? null,
           parentFirstName: parent.full_name.split(" ")[0] || "bonjour",
           studentFirstName: session.students?.first_name ?? "",
           startsAt: session.starts_at,

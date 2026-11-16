@@ -61,6 +61,8 @@ export type Database = {
           math_track: Database["public"]["Enums"]["math_track"] | null;
           subjects: Database["public"]["Enums"]["subject"][];
           school: string | null;
+          email: string | null;
+          user_id: string | null;
           difficulties: string | null;
           goals: string | null;
           archived_at: string | null;
@@ -76,6 +78,8 @@ export type Database = {
           math_track?: Database["public"]["Enums"]["math_track"] | null;
           subjects: Database["public"]["Enums"]["subject"][];
           school?: string | null;
+          email?: string | null;
+          user_id?: string | null;
           difficulties?: string | null;
           goals?: string | null;
           archived_at?: string | null;
@@ -91,6 +95,8 @@ export type Database = {
           math_track?: Database["public"]["Enums"]["math_track"] | null;
           subjects?: Database["public"]["Enums"]["subject"][];
           school?: string | null;
+          email?: string | null;
+          user_id?: string | null;
           difficulties?: string | null;
           goals?: string | null;
           archived_at?: string | null;
@@ -468,6 +474,44 @@ export type Database = {
         };
         Relationships: [];
       };
+      student_invites: {
+        Row: {
+          id: string;
+          student_id: string;
+          email: string;
+          token_hash: string;
+          created_at: string;
+          expires_at: string;
+          accepted_at: string | null;
+        };
+        Insert: {
+          id?: string;
+          student_id: string;
+          email: string;
+          token_hash: string;
+          created_at?: string;
+          expires_at?: string;
+          accepted_at?: string | null;
+        };
+        Update: {
+          id?: string;
+          student_id?: string;
+          email?: string;
+          token_hash?: string;
+          created_at?: string;
+          expires_at?: string;
+          accepted_at?: string | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "student_invites_student_id_fkey";
+            columns: ["student_id"];
+            isOneToOne: false;
+            referencedRelation: "students";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
     };
     Views: {
       [_ in never]: never;
@@ -476,6 +520,45 @@ export type Database = {
       is_admin: {
         Args: Record<PropertyKey, never>;
         Returns: boolean;
+      };
+      is_student: {
+        Args: Record<PropertyKey, never>;
+        Returns: boolean;
+      };
+      my_student_id: {
+        Args: Record<PropertyKey, never>;
+        Returns: string | null;
+      };
+      my_student_parent_id: {
+        Args: Record<PropertyKey, never>;
+        Returns: string | null;
+      };
+      my_family: {
+        Args: Record<PropertyKey, never>;
+        Returns: {
+          parent_id: string;
+          full_name: string;
+          email: string;
+          phone: string | null;
+          address: string | null;
+          postal_code: string | null;
+        }[];
+      };
+      create_student_invite: {
+        Args: { p_student_id: string };
+        Returns: string;
+      };
+      get_student_invite: {
+        Args: { p_token: string };
+        Returns: { student_first_name: string; email: string }[];
+      };
+      claim_student_invite: {
+        Args: { p_token: string };
+        Returns: string;
+      };
+      revoke_student_access: {
+        Args: { p_student_id: string };
+        Returns: undefined;
       };
       google_integration_status: {
         Args: Record<PropertyKey, never>;
@@ -519,7 +602,7 @@ export type Database = {
       };
     };
     Enums: {
-      user_role: "parent" | "admin";
+      user_role: "parent" | "admin" | "student";
       grade_level: "sec1" | "sec2" | "sec3" | "sec4" | "sec5" | "cegep";
       math_track: "cst" | "ts" | "sn";
       subject:

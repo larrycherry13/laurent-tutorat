@@ -7,7 +7,7 @@ import { AddStudentLink } from "@/components/students/add-student-link";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { requireParent } from "@/lib/auth/guards";
+import { requirePortalUser } from "@/lib/auth/guards";
 import { sessionLateFeeCents } from "@/lib/booking";
 import { EXAM_KIND_LABELS, SESSION_MODE_LABELS } from "@/lib/catalog";
 import { addDaysToDateKey, formatDateKey, formatDateTime, formatDuration, minutesBetween, toLocalDateKey } from "@/lib/datetime";
@@ -18,8 +18,8 @@ import { listExamsBetween } from "@/queries/exams";
 export const metadata: Metadata = { title: "Mon portail" };
 
 export default async function ParentHomePage({ searchParams }: PageProps<"/portail">) {
-  const user = await requireParent();
-  const { annulation } = await searchParams;
+  const user = await requirePortalUser();
+  const { annulation, bienvenue } = await searchParams;
   const supabase = await createClient();
   const nowIso = new Date().toISOString();
   const todayKey = toLocalDateKey(nowIso);
@@ -56,6 +56,16 @@ export default async function ParentHomePage({ searchParams }: PageProps<"/porta
   return (
     <div className="grid gap-6">
       <h1 className="text-2xl font-semibold tracking-tight">Bonjour {firstName} 👋</h1>
+
+      {bienvenue === "1" && user.student ? (
+        <Alert className="border-success/30 bg-success/10 text-success" role="status">
+          <CircleCheck aria-hidden />
+          <AlertDescription className="text-success">
+            Votre accès est activé ! Vous pouvez maintenant réserver vos séances et déposer vos documents. Votre parent
+            reçoit toujours les confirmations.
+          </AlertDescription>
+        </Alert>
+      ) : null}
 
       {annulation === "ok" || annulation === "tardive" ? (
         <Alert className="border-success/30 bg-success/10 text-success" role="status">
@@ -96,6 +106,7 @@ export default async function ParentHomePage({ searchParams }: PageProps<"/porta
                   <CancelSessionButton
                     sessionId={session.id}
                     label={formatDateTime(session.starts_at)}
+                    studentAccount={user.student !== null}
                     lateFee={
                       Date.parse(session.starts_at) < cancelDeadlineMs && feePercent > 0
                         ? {
@@ -133,7 +144,9 @@ export default async function ParentHomePage({ searchParams }: PageProps<"/porta
         <CardContent className="grid gap-4">
           {upcomingExams.length === 0 ? (
             <p className="text-base text-muted-foreground">
-              Notez les examens de votre enfant dans le calendrier : je pourrai mieux préparer les séances.
+              {user.student
+                ? "Notez vos examens dans le calendrier : je pourrai mieux préparer les séances."
+                : "Notez les examens de votre enfant dans le calendrier : je pourrai mieux préparer les séances."}
             </p>
           ) : (
             <ul className="grid gap-2">
@@ -161,6 +174,7 @@ export default async function ParentHomePage({ searchParams }: PageProps<"/porta
         </CardContent>
       </Card>
 
+      {user.student ? null : (
       <Card>
         <CardHeader>
           <CardTitle className="flex items-center gap-2 text-lg">
@@ -191,8 +205,9 @@ export default async function ParentHomePage({ searchParams }: PageProps<"/porta
           <AddStudentLink />
         </CardContent>
       </Card>
+      )}
 
-      {unpaidTotal > 0 ? (
+      {unpaidTotal > 0 && !user.student ? (
         <Card className="border-primary/30">
           <CardHeader>
             <CardTitle className="flex items-center gap-2 text-lg">

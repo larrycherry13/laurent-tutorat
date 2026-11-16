@@ -47,6 +47,8 @@ type BookingFormProps = {
   travelFee: { cents: number; freePrefixes: string[] };
   /** Address saved in the parent's profile (pre-fills the in-person fields). */
   savedAddress: { address: string; postalCode: string };
+  /** False for a student account: in-person sessions use the parent's saved address as is. */
+  addressEditable: boolean;
   /** Cancellation policy sentence, shown before the parent confirms. */
   cancellationPolicy: string;
 };
@@ -109,6 +111,7 @@ function BookingFields({
   bookedMinutesByDay,
   travelFee,
   savedAddress,
+  addressEditable,
   cancellationPolicy,
   values,
   errors,
@@ -250,7 +253,30 @@ function BookingFields({
         <FieldError id="mode-error" message={errors.mode} />
       </fieldset>
 
-      {mode === "in_person" ? (
+      {mode === "in_person" && !addressEditable ? (
+        <div className="grid gap-1 rounded-lg border p-3 text-base">
+          {savedAddress.address && normalizedPostal ? (
+            <>
+              <p>
+                Lieu : {savedAddress.address}, {normalizedPostal}
+              </p>
+              <p className="text-sm text-muted-foreground">
+                {feePerSession > 0
+                  ? `Frais de déplacement de ${formatCents(feePerSession)} par séance (hors de Limoilou).`
+                  : "Aucuns frais de déplacement pour votre secteur."}{" "}
+                Pour changer l&apos;adresse, demandez à votre parent de la modifier dans son profil.
+              </p>
+            </>
+          ) : (
+            <p className="font-medium text-destructive">
+              Pour une séance en personne, votre parent doit d&apos;abord inscrire votre adresse dans son profil. Les
+              séances en ligne restent possibles.
+            </p>
+          )}
+        </div>
+      ) : null}
+
+      {mode === "in_person" && addressEditable ? (
         <fieldset className="grid gap-4">
           <legend className="mb-2 text-lg font-semibold">Où aura lieu la séance ?</legend>
           <TextField
@@ -392,7 +418,15 @@ function BookingFields({
       <input type="hidden" name="sessions" value={JSON.stringify(chosen.map((s) => ({ start: s.start, minutes: s.minutes })))} />
 
       <div className="grid gap-2">
-        <SubmitButton pendingLabel="Réservation en cours…" disabled={chosen.length === 0 || !mode || !studentId}>
+        <SubmitButton
+          pendingLabel="Réservation en cours…"
+          disabled={
+            chosen.length === 0 ||
+            !mode ||
+            !studentId ||
+            (mode === "in_person" && !addressEditable && !(savedAddress.address && normalizedPostal))
+          }
+        >
           {chosen.length > 1 ? `Confirmer les ${chosen.length} séances` : "Confirmer la réservation"}
         </SubmitButton>
         <p className="text-sm text-muted-foreground">

@@ -5,7 +5,7 @@ import { after } from "next/server";
 import { z } from "zod";
 
 import { sendDeletionRequestNotice } from "@/emails/admin-notices";
-import { requireParent, requireUser } from "@/lib/auth/guards";
+import { requirePortalUser, requireUser } from "@/lib/auth/guards";
 import { authErrorMessage } from "@/lib/errors";
 import { fieldErrorsFrom, readFields, type FormState } from "@/lib/forms";
 import { createClient } from "@/lib/supabase/server";
@@ -35,6 +35,11 @@ const profileSchema = z.object({
 export async function updateProfile(_prev: FormState, formData: FormData): Promise<FormState> {
   const user = await requireUser();
   const values = readFields(formData, ["fullName", "phone", "address", "postalCode"] as const);
+  // A student account has no address field (in-person sessions use the parent's address).
+  if (user.profile.role === "student") {
+    values.address = "";
+    values.postalCode = "";
+  }
   const parsed = profileSchema.safeParse(values);
   if (!parsed.success) return { status: "error", fieldErrors: fieldErrorsFrom(parsed.error), values };
 
@@ -68,7 +73,7 @@ export async function changePassword(_prev: FormState, formData: FormData): Prom
 
 /** Loi 25: consent for accounts created before the consent checkbox existed. */
 export async function acceptPrivacyPolicy(): Promise<FormState> {
-  await requireParent();
+  await requirePortalUser();
   const supabase = await createClient();
   const { error } = await supabase.rpc("accept_privacy_policy");
   if (error) return { status: "error", message: GENERIC_ERROR };
@@ -78,7 +83,7 @@ export async function acceptPrivacyPolicy(): Promise<FormState> {
 
 /** Loi 25: records the request and notifies the tutor, who deletes the account within 30 days. */
 export async function requestAccountDeletion(): Promise<FormState> {
-  const user = await requireParent();
+  const user = await requirePortalUser();
   const supabase = await createClient();
   const { error } = await supabase.rpc("request_account_deletion");
   if (error) return { status: "error", message: GENERIC_ERROR };

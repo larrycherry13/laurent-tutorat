@@ -13,10 +13,20 @@ type CancelSessionButtonProps = {
   label: string;
   /** Inside the cancellation window: the fee the parent accepts by confirming. */
   lateFee?: { amount: string; percent: number; interacEmail: string | null };
+  /** Student account: inside the window only the parent (who pays) can cancel. */
+  studentAccount?: boolean;
 };
 
-export function CancelSessionButton({ sessionId, label, lateFee }: CancelSessionButtonProps) {
+export function CancelSessionButton({ sessionId, label, lateFee, studentAccount = false }: CancelSessionButtonProps) {
   const [state, action] = useActionState(cancelSession, initialFormState);
+
+  if (lateFee && studentAccount) {
+    return (
+      <p className="text-sm text-muted-foreground">
+        Moins de 24 h avant la séance : des frais d&apos;annulation s&apos;appliquent, seul votre parent peut annuler.
+      </p>
+    );
+  }
 
   const confirmMessage = lateFee
     ? `Il reste moins de 24 h avant la séance du ${label}.\n\n` +

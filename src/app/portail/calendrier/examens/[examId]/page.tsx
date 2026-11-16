@@ -5,7 +5,7 @@ import { DeleteExamButton } from "@/components/exams/delete-exam-button";
 import { ExamForm } from "@/components/exams/exam-form";
 import { BackLink } from "@/components/layout/back-link";
 import { Separator } from "@/components/ui/separator";
-import { requireParent } from "@/lib/auth/guards";
+import { requirePortalUser } from "@/lib/auth/guards";
 import { monthKeyOf } from "@/lib/datetime";
 import { getExam } from "@/queries/exams";
 import { listMyStudents } from "@/queries/students";
@@ -14,7 +14,7 @@ import { examIdSchema } from "@/validations/exams";
 export const metadata: Metadata = { title: "Modifier l'examen" };
 
 export default async function EditExamPage({ params }: PageProps<"/portail/calendrier/examens/[examId]">) {
-  await requireParent();
+  await requirePortalUser();
   const { examId } = await params;
 
   const id = examIdSchema.safeParse(examId);

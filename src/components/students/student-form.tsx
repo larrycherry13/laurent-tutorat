@@ -30,6 +30,7 @@ type InitialValues = {
   mathTrack: string;
   subjects: Subject[];
   school: string;
+  email: string;
   difficulties: string;
   goals: string;
 };
@@ -50,6 +51,7 @@ function fromStudent(student?: Tables<"students">): InitialValues {
     mathTrack: student?.math_track ?? "",
     subjects: student?.subjects ?? [],
     school: student?.school ?? "",
+    email: student?.email ?? "",
     difficulties: student?.difficulties ?? "",
     goals: student?.goals ?? "",
   };
@@ -64,6 +66,7 @@ function fromEcho(values: Record<string, string>): InitialValues {
     mathTrack: values.mathTrack ?? "",
     subjects: (values.subjects ?? "").split(",").filter(isSubject),
     school: values.school ?? "",
+    email: values.email ?? "",
     difficulties: values.difficulties ?? "",
     goals: values.goals ?? "",
   };
@@ -108,6 +111,17 @@ export function StudentForm({ student }: { student?: Tables<"students"> }) {
         maxLength={120}
         defaultValue={initial.school}
         error={errors.school}
+      />
+      <TextField
+        name="email"
+        label="Courriel de l'élève (facultatif)"
+        hint="Il recevra aussi la confirmation, le rappel avec le lien de la rencontre et les comptes-rendus. Vous continuez de tout recevoir."
+        type="email"
+        inputMode="email"
+        autoComplete="off"
+        maxLength={320}
+        defaultValue={initial.email}
+        error={errors.email}
       />
       <TextareaField
         name="difficulties"
