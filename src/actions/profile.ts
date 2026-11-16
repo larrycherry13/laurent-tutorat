@@ -9,6 +9,7 @@ import { requireParent, requireUser } from "@/lib/auth/guards";
 import { authErrorMessage } from "@/lib/errors";
 import { fieldErrorsFrom, readFields, type FormState } from "@/lib/forms";
 import { createClient } from "@/lib/supabase/server";
+import { addressField, postalCodeField } from "@/validations/address";
 import { newPasswordSchema } from "@/validations/auth";
 
 const GENERIC_ERROR = "L'enregistrement n'a pas fonctionné. Réessayez dans quelques instants.";
@@ -26,19 +27,26 @@ const profileSchema = z.object({
       error: "Entrez un numéro de téléphone valide (ex. 418 555-1234).",
     })
     .transform((v) => (v === "" ? null : v)),
+  address: addressField,
+  postalCode: postalCodeField,
 });
 
-/** Name and phone: the only profile columns parents may update (column-level grant). */
+/** Name, phone and address: the only profile columns parents may update (column-level grant). */
 export async function updateProfile(_prev: FormState, formData: FormData): Promise<FormState> {
   const user = await requireUser();
-  const values = readFields(formData, ["fullName", "phone"] as const);
+  const values = readFields(formData, ["fullName", "phone", "address", "postalCode"] as const);
   const parsed = profileSchema.safeParse(values);
   if (!parsed.success) return { status: "error", fieldErrors: fieldErrorsFrom(parsed.error), values };
 
   const supabase = await createClient();
   const { error } = await supabase
     .from("profiles")
-    .update({ full_name: parsed.data.fullName, phone: parsed.data.phone })
+    .update({
+      full_name: parsed.data.fullName,
+      phone: parsed.data.phone,
+      address: parsed.data.address,
+      postal_code: parsed.data.postalCode,
+    })
     .eq("id", user.id);
   if (error) return { status: "error", message: GENERIC_ERROR, values };
 

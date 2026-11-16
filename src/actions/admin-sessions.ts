@@ -5,6 +5,7 @@ import { after } from "next/server";
 
 import { sendReportPublished, sendTutorCancellation } from "@/emails/parent-notices";
 import { requireAdmin } from "@/lib/auth/guards";
+import { syncSessionToGoogle } from "@/lib/google/calendar";
 import { rpcErrorMessage } from "@/lib/errors";
 import { fieldErrorsFrom, readFields, type FormState } from "@/lib/forms";
 import { createClient } from "@/lib/supabase/server";
@@ -103,6 +104,7 @@ export async function adminCancelSession(_prev: FormState, formData: FormData): 
     );
   }
 
+  after(() => syncSessionToGoogle(id.data));
   refresh(id.data);
   return { status: "success", message: "Séance annulée. Le parent a été avisé par courriel." };
 }
@@ -121,6 +123,7 @@ export async function updateMeetingUrl(_prev: FormState, formData: FormData): Pr
   if (error) return { status: "error", message: GENERIC_ERROR, values: raw };
   if (data.length === 0) return NOT_FOUND;
 
+  after(() => syncSessionToGoogle(id.data));
   refresh(id.data);
   return { status: "success", message: "Lien enregistré.", values: raw };
 }

@@ -30,6 +30,8 @@ export default async function BookingConfirmationPage({ searchParams }: PageProp
   const total = formatCents(sessions.reduce((sum, s) => sum + s.price_cents, 0));
   const hasInPerson = sessions.some((s) => s.mode === "in_person");
   const hasOnline = sessions.some((s) => s.mode === "online");
+  const inPersonLocation =
+    sessions.find((s) => s.mode === "in_person" && s.location)?.location ?? settings?.in_person_address ?? null;
 
   return (
     <div className="grid gap-6">
@@ -55,11 +57,12 @@ export default async function BookingConfirmationPage({ searchParams }: PageProp
                 <p className="text-muted-foreground">
                   {formatDuration(minutesBetween(session.starts_at, session.ends_at))} ·{" "}
                   {SESSION_MODE_LABELS[session.mode]} · {formatCents(session.price_cents)}
+                  {session.travel_fee_cents > 0 ? ` (dont ${formatCents(session.travel_fee_cents)} de déplacement)` : ""}
                 </p>
               </li>
             ))}
           </ul>
-          {hasInPerson && settings?.in_person_address ? <p>Lieu des séances en personne : {settings.in_person_address}</p> : null}
+          {hasInPerson && inPersonLocation ? <p>Lieu des séances en personne : {inPersonLocation}</p> : null}
           {hasOnline ? (
             <p className="text-muted-foreground">Le lien de la rencontre en ligne vous sera envoyé avant la séance.</p>
           ) : null}

@@ -36,6 +36,12 @@ export const getCurrentUser = cache(async (): Promise<CurrentUser | null> => {
 export async function requireUser(nextPath?: string): Promise<CurrentUser> {
   const user = await getCurrentUser();
   if (!user) {
+    // A valid session whose profile no longer exists (account deleted while signed in) would loop:
+    // /connexion sends signed-in users back to /portail. Clear that session first.
+    const supabase = await createClient();
+    const { data } = await supabase.auth.getClaims();
+    if (data?.claims?.sub) redirect("/auth/deconnexion");
+
     redirect(nextPath ? `/connexion?next=${encodeURIComponent(nextPath)}` : "/connexion");
   }
   return user;

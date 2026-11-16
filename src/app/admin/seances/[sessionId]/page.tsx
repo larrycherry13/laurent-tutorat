@@ -98,6 +98,19 @@ export default async function AdminSessionPage({ params }: PageProps<"/admin/sea
                 ) : null}
               </Row>
             ) : null}
+            {session.mode === "in_person" && session.location ? (
+              <Row label="Adresse">
+                <a
+                  href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(session.location)}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="text-primary underline-offset-4 hover:underline"
+                >
+                  {session.location}
+                </a>
+                {session.travel_fee_cents > 0 ? ` · frais de déplacement ${formatCents(session.travel_fee_cents)} inclus` : ""}
+              </Row>
+            ) : null}
             {session.parent_message ? <Row label="Message du parent">{session.parent_message}</Row> : null}
             {session.cancellation_reason ? <Row label="Motif d'annulation">{session.cancellation_reason}</Row> : null}
           </dl>

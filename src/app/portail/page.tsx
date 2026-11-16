@@ -8,7 +8,7 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { requireParent } from "@/lib/auth/guards";
-import { lateCancellationFeeCents } from "@/lib/booking";
+import { sessionLateFeeCents } from "@/lib/booking";
 import { EXAM_KIND_LABELS, SESSION_MODE_LABELS } from "@/lib/catalog";
 import { addDaysToDateKey, formatDateKey, formatDateTime, formatDuration, minutesBetween, toLocalDateKey } from "@/lib/datetime";
 import { formatCents } from "@/lib/money";
@@ -29,7 +29,7 @@ export default async function ParentHomePage({ searchParams }: PageProps<"/porta
     supabase.from("students").select("id, first_name").is("archived_at", null).order("first_name"),
     supabase
       .from("sessions")
-      .select("id, starts_at, ends_at, mode, price_cents, students(first_name)")
+      .select("id, starts_at, ends_at, mode, price_cents, travel_fee_cents, students(first_name)")
       .eq("status", "booked")
       .gte("starts_at", nowIso)
       .order("starts_at")
@@ -99,7 +99,7 @@ export default async function ParentHomePage({ searchParams }: PageProps<"/porta
                     lateFee={
                       Date.parse(session.starts_at) < cancelDeadlineMs && feePercent > 0
                         ? {
-                            amount: formatCents(lateCancellationFeeCents(session.price_cents, feePercent)),
+                            amount: formatCents(sessionLateFeeCents(session, feePercent)),
                             percent: feePercent,
                             interacEmail,
                           }

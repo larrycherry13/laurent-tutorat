@@ -26,7 +26,12 @@ export default async function ProfilePage() {
           <CardTitle className="text-lg">Coordonnées</CardTitle>
         </CardHeader>
         <CardContent>
-          <ProfileForm fullName={profile.full_name} phone={profile.phone} />
+          <ProfileForm
+            fullName={profile.full_name}
+            phone={profile.phone}
+            address={profile.address}
+            postalCode={profile.postal_code}
+          />
         </CardContent>
       </Card>
 

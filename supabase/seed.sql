@@ -2,14 +2,14 @@
 -- Replace the values below with your real ones.
 
 -- session_price_cents is the HOURLY rate (sessions of 1 h to 3 h are prorated).
--- slot_step_minutes = 30: the booking grid shows 30-minute cells.
-insert into public.app_settings (interac_email, session_price_cents, in_person_address, slot_step_minutes)
-values ('ton-courriel-interac@exemple.ca', 4500, 'Québec, QC', 30)
+-- travel_buffer_minutes = 15: minimum gap around an in-person session.
+insert into public.app_settings (interac_email, session_price_cents, in_person_address, travel_buffer_minutes)
+values ('ton-courriel-interac@exemple.ca', 4500, 'Québec, QC', 15)
 on conflict (id) do update
-set interac_email       = excluded.interac_email,
-    session_price_cents = excluded.session_price_cents,
-    in_person_address   = excluded.in_person_address,
-    slot_step_minutes   = excluded.slot_step_minutes;
+set interac_email         = excluded.interac_email,
+    session_price_cents   = excluded.session_price_cents,
+    in_person_address     = excluded.in_person_address,
+    travel_buffer_minutes = excluded.travel_buffer_minutes;
 
 -- Weeknights 16:00–21:00 (America/Toronto), online or in person.
 insert into public.availability_rules (weekday, start_time, end_time)

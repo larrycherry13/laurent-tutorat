@@ -30,6 +30,9 @@ const SETTINGS_FIELDS = [
   "bookingHorizonDays",
   "dailyLimitMinutes",
   "lateCancellationFeePercent",
+  "travelBufferMinutes",
+  "travelFee",
+  "travelFeeFreePrefixes",
 ] as const;
 
 export async function saveSettings(_prev: FormState, formData: FormData): Promise<FormState> {
@@ -52,6 +55,9 @@ export async function saveSettings(_prev: FormState, formData: FormData): Promis
     booking_horizon_days: d.bookingHorizonDays,
     daily_limit_minutes: d.dailyLimitMinutes,
     late_cancellation_fee_percent: d.lateCancellationFeePercent,
+    travel_buffer_minutes: d.travelBufferMinutes,
+    travel_fee_cents: d.travelFee,
+    travel_fee_free_prefixes: d.travelFeeFreePrefixes,
   });
   if (error) return { status: "error", message: GENERIC_ERROR, values };
 

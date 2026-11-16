@@ -4,9 +4,9 @@ import { notFound, redirect } from "next/navigation";
 import { BackLink } from "@/components/layout/back-link";
 import { RescheduleForm } from "@/components/sessions/reschedule-form";
 import { requireParent } from "@/lib/auth/guards";
-import { buildBookingDays } from "@/lib/booking-grid";
+import { buildStartDays } from "@/lib/booking-days";
 import { formatDateTime, formatDuration, minutesBetween } from "@/lib/datetime";
-import { getAvailableSlots, getBookingSettings } from "@/queries/booking";
+import { getAvailableStarts, getBookingSettings } from "@/queries/booking";
 import { getMySessionDetail } from "@/queries/parent-sessions";
 import { sessionIdSchema } from "@/validations/booking";
 
@@ -26,8 +26,8 @@ export default async function RescheduleSessionPage({ params }: PageProps<"/port
   if (session.status !== "booked" || tooLate) redirect(`/portail/seances/${session.id}`);
 
   const minutes = minutesBetween(session.starts_at, session.ends_at);
-  const slots = await getAvailableSlots(settings.booking_horizon_days);
-  const days = buildBookingDays(slots, settings.slot_step_minutes);
+  const starts = await getAvailableStarts(settings.booking_horizon_days, session.id);
+  const days = buildStartDays(starts);
 
   return (
     <div className="grid gap-4">
@@ -38,18 +38,13 @@ export default async function RescheduleSessionPage({ params }: PageProps<"/port
         {formatDuration(minutes)}, {session.students?.first_name}). La durée reste la même. Maximum{" "}
         {formatDuration(settings.daily_limit_minutes)} par jour.
       </p>
-      {days.length === 0 ? (
-        <p className="rounded-xl border border-dashed p-6 text-base text-muted-foreground">
-          Aucune autre plage n&apos;est libre pour le moment.
-        </p>
-      ) : (
-        <RescheduleForm
-          sessionId={session.id}
-          durationMinutes={minutes}
-          stepMinutes={settings.slot_step_minutes}
-          days={days}
-        />
-      )}
+      <RescheduleForm
+        sessionId={session.id}
+        currentStart={session.starts_at}
+        durationMinutes={minutes}
+        mode={session.mode}
+        days={days}
+      />
     </div>
   );
 }

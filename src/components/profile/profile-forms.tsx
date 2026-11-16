@@ -9,7 +9,14 @@ import { TextField } from "@/components/forms/text-field";
 import { Button } from "@/components/ui/button";
 import { initialFormState } from "@/lib/forms";
 
-export function ProfileForm({ fullName, phone }: { fullName: string; phone: string | null }) {
+type ProfileFormProps = {
+  fullName: string;
+  phone: string | null;
+  address: string | null;
+  postalCode: string | null;
+};
+
+export function ProfileForm({ fullName, phone, address, postalCode }: ProfileFormProps) {
   const [state, action] = useActionState(updateProfile, initialFormState);
   const v = state.values;
 
@@ -31,6 +38,24 @@ export function ProfileForm({ fullName, phone }: { fullName: string; phone: stri
         autoComplete="tel"
         defaultValue={v?.phone ?? phone ?? ""}
         error={state.fieldErrors?.phone}
+      />
+      <TextField
+        name="address"
+        label="Adresse (facultatif)"
+        hint="Pour les séances en personne à votre domicile."
+        autoComplete="street-address"
+        maxLength={200}
+        defaultValue={v?.address ?? address ?? ""}
+        error={state.fieldErrors?.address}
+      />
+      <TextField
+        name="postalCode"
+        label="Code postal (facultatif)"
+        autoComplete="postal-code"
+        autoCapitalize="characters"
+        maxLength={7}
+        defaultValue={v?.postalCode ?? postalCode ?? ""}
+        error={state.fieldErrors?.postalCode}
       />
       <SubmitButton pendingLabel="Enregistrement…">Enregistrer</SubmitButton>
     </form>

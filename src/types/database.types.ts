@@ -13,6 +13,8 @@ export type Database = {
           full_name: string;
           email: string;
           phone: string | null;
+          address: string | null;
+          postal_code: string | null;
           referral_source: Database["public"]["Enums"]["referral_source"] | null;
           privacy_consent_at: string | null;
           deletion_requested_at: string | null;
@@ -25,6 +27,8 @@ export type Database = {
           full_name?: string;
           email: string;
           phone?: string | null;
+          address?: string | null;
+          postal_code?: string | null;
           referral_source?: Database["public"]["Enums"]["referral_source"] | null;
           privacy_consent_at?: string | null;
           deletion_requested_at?: string | null;
@@ -37,6 +41,8 @@ export type Database = {
           full_name?: string;
           email?: string;
           phone?: string | null;
+          address?: string | null;
+          postal_code?: string | null;
           referral_source?: Database["public"]["Enums"]["referral_source"] | null;
           privacy_consent_at?: string | null;
           deletion_requested_at?: string | null;
@@ -109,7 +115,9 @@ export type Database = {
           booking_min_notice_hours: number;
           cancellation_window_hours: number;
           booking_horizon_days: number;
-          slot_step_minutes: number;
+          travel_buffer_minutes: number;
+          travel_fee_cents: number;
+          travel_fee_free_prefixes: string[];
           daily_limit_minutes: number;
           late_cancellation_fee_percent: number;
           online_meeting_url: string | null;
@@ -123,7 +131,9 @@ export type Database = {
           booking_min_notice_hours?: number;
           cancellation_window_hours?: number;
           booking_horizon_days?: number;
-          slot_step_minutes?: number;
+          travel_buffer_minutes?: number;
+          travel_fee_cents?: number;
+          travel_fee_free_prefixes?: string[];
           daily_limit_minutes?: number;
           late_cancellation_fee_percent?: number;
           online_meeting_url?: string | null;
@@ -137,7 +147,9 @@ export type Database = {
           booking_min_notice_hours?: number;
           cancellation_window_hours?: number;
           booking_horizon_days?: number;
-          slot_step_minutes?: number;
+          travel_buffer_minutes?: number;
+          travel_fee_cents?: number;
+          travel_fee_free_prefixes?: string[];
           daily_limit_minutes?: number;
           late_cancellation_fee_percent?: number;
           online_meeting_url?: string | null;
@@ -225,6 +237,7 @@ export type Database = {
           cancelled_by: string | null;
           cancellation_reason: string | null;
           cancellation_fee_cents: number | null;
+          travel_fee_cents: number;
           amount_due_cents: number;
           reminder_sent_at: string | null;
           created_at: string;
@@ -248,6 +261,7 @@ export type Database = {
           cancelled_by?: string | null;
           cancellation_reason?: string | null;
           cancellation_fee_cents?: number | null;
+          travel_fee_cents?: number;
           reminder_sent_at?: string | null;
           created_at?: string;
           updated_at?: string;
@@ -270,6 +284,7 @@ export type Database = {
           cancelled_by?: string | null;
           cancellation_reason?: string | null;
           cancellation_fee_cents?: number | null;
+          travel_fee_cents?: number;
           reminder_sent_at?: string | null;
           created_at?: string;
           updated_at?: string;
@@ -429,6 +444,30 @@ export type Database = {
           },
         ];
       };
+      google_integration: {
+        Row: {
+          id: boolean;
+          refresh_token: string;
+          google_email: string | null;
+          calendar_id: string;
+          connected_at: string;
+        };
+        Insert: {
+          id?: boolean;
+          refresh_token: string;
+          google_email?: string | null;
+          calendar_id?: string;
+          connected_at?: string;
+        };
+        Update: {
+          id?: boolean;
+          refresh_token?: string;
+          google_email?: string | null;
+          calendar_id?: string;
+          connected_at?: string;
+        };
+        Relationships: [];
+      };
     };
     Views: {
       [_ in never]: never;
@@ -438,6 +477,10 @@ export type Database = {
         Args: Record<PropertyKey, never>;
         Returns: boolean;
       };
+      google_integration_status: {
+        Args: Record<PropertyKey, never>;
+        Returns: { google_email: string | null; connected_at: string }[];
+      };
       accept_privacy_policy: {
         Args: Record<PropertyKey, never>;
         Returns: undefined;
@@ -446,12 +489,12 @@ export type Database = {
         Args: Record<PropertyKey, never>;
         Returns: undefined;
       };
-      get_available_slots: {
-        Args: { p_from: string; p_to: string };
+      get_available_starts: {
+        Args: { p_from: string; p_to: string; p_ignore_session?: string | null };
         Returns: {
           slot_start: string;
-          slot_end: string;
-          allowed_modes: Database["public"]["Enums"]["session_mode"][];
+          max_minutes_online: number;
+          max_minutes_in_person: number;
         }[];
       };
       book_sessions: {

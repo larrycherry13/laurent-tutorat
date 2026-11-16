@@ -30,7 +30,7 @@ export async function GET(request: NextRequest) {
   const [sessionsResult, settingsResult] = await Promise.all([
     supabase
       .from("sessions")
-      .select("id, starts_at, ends_at, mode, meeting_url, students(first_name, parent:profiles(full_name, email))")
+      .select("id, starts_at, ends_at, mode, meeting_url, location, students(first_name, parent:profiles(full_name, email))")
       .eq("status", "booked")
       .is("reminder_sent_at", null)
       .gte("starts_at", `${addDaysToDateKey(tomorrowKey, -1)}T00:00:00Z`)
@@ -60,7 +60,7 @@ export async function GET(request: NextRequest) {
       endsAt: session.ends_at,
       mode: session.mode,
       meetingUrl: session.meeting_url ?? settings?.online_meeting_url ?? null,
-      address: settings?.in_person_address ?? null,
+      address: session.location ?? settings?.in_person_address ?? null,
     });
 
     if (ok) {

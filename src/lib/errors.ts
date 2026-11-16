@@ -36,6 +36,7 @@ const RPC_MESSAGES: Record<string, string> = {
   MODE_NOT_ALLOWED: "Ce format (en ligne ou en personne) n'est pas offert pour ce créneau.",
   DAILY_LIMIT_EXCEEDED:
     "La limite d'heures de tutorat par jour est atteinte pour cette journée. Choisissez une autre journée ou une séance plus courte.",
+  ADDRESS_REQUIRED: "Indiquez votre adresse et votre code postal pour une séance en personne.",
   INVALID_DURATION: "Une séance dure de 1 h à 3 h, par tranches de 30 minutes.",
   INVALID_BOOKING: "Cette réservation n'est pas valide. Rechargez la page et choisissez à nouveau vos plages.",
   SESSION_NOT_FOUND: "Cette séance est introuvable.",

@@ -1,14 +1,19 @@
 import type { Metadata } from "next";
 
+import { GoogleCalendarCard } from "@/components/admin/google-calendar-card";
 import { SettingsForm } from "@/components/admin/settings-form";
 import { requireAdmin } from "@/lib/auth/guards";
+import { getGoogleEnv } from "@/lib/env";
+import { createClient } from "@/lib/supabase/server";
 import { getAppSettings } from "@/queries/admin";
 
 export const metadata: Metadata = { title: "Paramètres" };
 
-export default async function AdminSettingsPage() {
+export default async function AdminSettingsPage({ searchParams }: PageProps<"/admin/parametres">) {
   await requireAdmin();
-  const s = await getAppSettings();
+  const { google } = await searchParams;
+  const supabase = await createClient();
+  const [s, googleStatus] = await Promise.all([getAppSettings(), supabase.rpc("google_integration_status")]);
 
   return (
     <div className="grid gap-6">
@@ -16,6 +21,11 @@ export default async function AdminSettingsPage() {
         <h1 className="text-2xl font-semibold tracking-tight">Paramètres</h1>
         <p className="text-base text-muted-foreground">Ces réglages s&apos;appliquent immédiatement aux nouvelles réservations.</p>
       </div>
+      <GoogleCalendarCard
+        configured={getGoogleEnv() !== null}
+        status={googleStatus.data?.[0] ?? null}
+        result={typeof google === "string" ? google : undefined}
+      />
       <SettingsForm
         initial={{
           interacEmail: s?.interac_email ?? "",
@@ -27,6 +37,9 @@ export default async function AdminSettingsPage() {
           bookingHorizonDays: String(s?.booking_horizon_days ?? 60),
           dailyLimitMinutes: String(s?.daily_limit_minutes ?? 120),
           lateCancellationFeePercent: String(s?.late_cancellation_fee_percent ?? 50),
+          travelBufferMinutes: String(s?.travel_buffer_minutes ?? 15),
+          travelFee: s ? (s.travel_fee_cents / 100).toFixed(2).replace(".", ",") : "10,00",
+          travelFeeFreePrefixes: (s?.travel_fee_free_prefixes ?? ["G1J", "G1L"]).join(", "),
         }}
       />
     </div>

@@ -9,7 +9,7 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { requireParent } from "@/lib/auth/guards";
-import { lateCancellationFeeCents } from "@/lib/booking";
+import { sessionLateFeeCents } from "@/lib/booking";
 import { PAYMENT_STATUS_LABELS, SESSION_MODE_LABELS, sessionStatusLabel } from "@/lib/catalog";
 import { formatDateTime, formatDuration, formatTime, minutesBetween } from "@/lib/datetime";
 import { formatCents } from "@/lib/money";
@@ -91,7 +91,7 @@ export default async function ParentSessionPage({ params, searchParams }: PagePr
                 <p className="text-muted-foreground">Le lien de la rencontre vous sera envoyé avant la séance.</p>
               )
             ) : (
-              <p>{settings?.in_person_address ?? "L'adresse vous sera confirmée par courriel."}</p>
+              <p>{session.location ?? settings?.in_person_address ?? "L'adresse vous sera confirmée par courriel."}</p>
             )}
           </CardContent>
         </Card>
@@ -132,7 +132,7 @@ export default async function ParentSessionPage({ params, searchParams }: PagePr
               lateFee={
                 isLate && feePercent > 0
                   ? {
-                      amount: formatCents(lateCancellationFeeCents(session.price_cents, feePercent)),
+                      amount: formatCents(sessionLateFeeCents(session, feePercent)),
                       percent: feePercent,
                       interacEmail: settings?.interac_email ?? null,
                     }

@@ -1,70 +1,69 @@
 "use client";
 
-import { useActionState, useMemo, useState } from "react";
+import { useActionState, useState } from "react";
 
 import { rescheduleSession } from "@/actions/sessions";
-import { SlotGrid, type BookingDay } from "@/components/booking/slot-grid";
+import { StartPicker } from "@/components/booking/start-picker";
 import { FormAlert } from "@/components/forms/form-alert";
 import { SelectField } from "@/components/forms/select-field";
 import { SubmitButton } from "@/components/forms/submit-button";
-import { formatDuration } from "@/lib/datetime";
+import { visibleStarts, type StartDay } from "@/lib/booking";
+import type { SessionMode } from "@/lib/catalog";
+import { formatDuration, formatMinutesOfDay } from "@/lib/datetime";
 import { initialFormState } from "@/lib/forms";
 
 type RescheduleFormProps = {
   sessionId: string;
+  /** Current start: not offered as a "new" time. */
+  currentStart: string;
   durationMinutes: number;
-  stepMinutes: number;
-  days: BookingDay[];
+  mode: SessionMode;
+  days: StartDay[];
 };
 
-/** Pick a new start time: the session keeps its duration, so it needs that many free cells in a row. */
-export function RescheduleForm({ sessionId, durationMinutes, stepMinutes, days }: RescheduleFormProps) {
+/** Pick a new start time: the session keeps its duration and format. */
+export function RescheduleForm({ sessionId, currentStart, durationMinutes, mode, days }: RescheduleFormProps) {
   const [state, action] = useActionState(rescheduleSession, initialFormState);
-  const [dateKey, setDateKey] = useState(days[0]?.dateKey ?? "");
-  const [startIndex, setStartIndex] = useState<number | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
 
-  const day = days.find((d) => d.dateKey === dateKey);
-  const cellsNeeded = Math.ceil(durationMinutes / stepMinutes);
+  const offered = days
+    .map((day) => ({
+      ...day,
+      starts: visibleStarts(day.options, durationMinutes, mode, [], 0).filter(
+        (option) => Date.parse(option.start) !== Date.parse(currentStart),
+      ),
+    }))
+    .filter((day) => day.starts.length > 0);
 
-  const selected = useMemo(() => {
-    if (!day || startIndex === null) return new Set<string>();
-    return new Set(day.cells.slice(startIndex, startIndex + cellsNeeded).map((c) => c.start));
-  }, [day, startIndex, cellsNeeded]);
+  const [dateKey, setDateKey] = useState(offered[0]?.dateKey ?? "");
+  const [start, setStart] = useState<string | null>(null);
 
-  function choose(cellStart: string) {
-    if (!day) return;
-    const index = day.cells.findIndex((c) => c.start === cellStart);
-    const run = day.cells.slice(index, index + cellsNeeded);
-    if (run.length < cellsNeeded || run.some((c) => !c.free)) {
-      setNotice(`Il faut ${formatDuration(durationMinutes)} de libre à partir de cette heure. Choisissez-en une autre.`);
-      setStartIndex(null);
-      return;
-    }
-    setNotice(null);
-    setStartIndex(index);
+  if (offered.length === 0) {
+    return (
+      <p className="rounded-xl border border-dashed p-6 text-base text-muted-foreground">
+        Aucune autre plage de {formatDuration(durationMinutes)} n&apos;est libre pour le moment.
+      </p>
+    );
   }
 
-  const start = day && startIndex !== null ? day.cells[startIndex] : null;
-  const end = day && startIndex !== null ? day.cells[startIndex + cellsNeeded - 1] : null;
+  const day = offered.find((d) => d.dateKey === dateKey) ?? offered[0];
+  const picked = day.starts.find((option) => option.start === start) ?? null;
 
   return (
     <form action={action} className="grid gap-5">
       <FormAlert state={state} />
       <input type="hidden" name="sessionId" value={sessionId} />
-      <input type="hidden" name="newStart" value={start?.start ?? ""} />
+      <input type="hidden" name="newStart" value={picked?.start ?? ""} />
 
       <SelectField
         name="day"
         label="Nouveau jour"
-        value={dateKey}
+        value={day.dateKey}
         onChange={(event) => {
           setDateKey(event.target.value);
-          setStartIndex(null);
-          setNotice(null);
+          setStart(null);
         }}
       >
-        {days.map((d) => (
+        {offered.map((d) => (
           <option key={d.dateKey} value={d.dateKey}>
             {d.label}
           </option>
@@ -73,26 +72,34 @@ export function RescheduleForm({ sessionId, durationMinutes, stepMinutes, days }
 
       <fieldset className="grid gap-2">
         <legend className="mb-1 text-base font-medium">Nouvelle heure de début</legend>
-        {day ? <SlotGrid day={day} selected={selected} onToggle={choose} /> : null}
-        {notice ? (
-          <p role="status" className="text-sm font-medium text-destructive">
-            {notice}
-          </p>
-        ) : null}
+        <StartPicker
+          dayLabel={day.label}
+          items={day.starts.map((option) => ({
+            start: option.start,
+            selected: option.start === picked?.start,
+            label:
+              option.start === picked?.start
+                ? `${formatMinutesOfDay(option.minuteOfDay)} – ${formatMinutesOfDay(option.minuteOfDay + durationMinutes)}`
+                : formatMinutesOfDay(option.minuteOfDay),
+          }))}
+          onToggle={(value) => setStart(value === picked?.start ? null : value)}
+        />
       </fieldset>
 
       <div className="grid gap-3 rounded-xl border bg-muted/40 p-4">
         <p className="text-base">
-          {start && end && day ? (
+          {picked ? (
             <>
-              <span className="first-letter:uppercase">{day.label}</span>, de <strong>{start.timeLabel}</strong> à{" "}
-              <strong>{end.endLabel}</strong> ({formatDuration(durationMinutes)})
+              <span className="first-letter:uppercase">{day.label}</span>, de{" "}
+              <strong>{formatMinutesOfDay(picked.minuteOfDay)}</strong> à{" "}
+              <strong>{formatMinutesOfDay(picked.minuteOfDay + durationMinutes)}</strong> (
+              {formatDuration(durationMinutes)})
             </>
           ) : (
             <span className="text-muted-foreground">Touchez l&apos;heure de début souhaitée.</span>
           )}
         </p>
-        <SubmitButton pendingLabel="Déplacement…" disabled={!start}>
+        <SubmitButton pendingLabel="Déplacement…" disabled={!picked}>
           Déplacer la séance
         </SubmitButton>
       </div>

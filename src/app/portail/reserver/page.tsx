@@ -5,8 +5,8 @@ import { BackLink } from "@/components/layout/back-link";
 import { AddStudentLink } from "@/components/students/add-student-link";
 import { requireParent } from "@/lib/auth/guards";
 import { cancellationPolicyText } from "@/lib/booking";
-import { buildBookingDays } from "@/lib/booking-grid";
-import { getAvailableSlots, getBookingSettings, getMyBookedMinutesByDay } from "@/queries/booking";
+import { buildStartDays } from "@/lib/booking-days";
+import { getAvailableStarts, getBookingSettings, getMyBookedMinutesByDay } from "@/queries/booking";
 import { listMyStudents } from "@/queries/students";
 
 export const metadata: Metadata = { title: "Réserver une séance" };
@@ -16,7 +16,7 @@ function Notice({ children }: { children: React.ReactNode }) {
 }
 
 export default async function BookingPage() {
-  await requireParent();
+  const user = await requireParent();
   const [students, settings] = await Promise.all([listMyStudents(), getBookingSettings()]);
 
   const header = (
@@ -49,11 +49,11 @@ export default async function BookingPage() {
     );
   }
 
-  const [slots, bookedMinutesByDay] = await Promise.all([
-    getAvailableSlots(settings.booking_horizon_days),
+  const [starts, bookedMinutesByDay] = await Promise.all([
+    getAvailableStarts(settings.booking_horizon_days),
     getMyBookedMinutesByDay(),
   ]);
-  const days = buildBookingDays(slots, settings.slot_step_minutes);
+  const days = buildStartDays(starts);
 
   return (
     <div className="grid gap-4">
@@ -70,11 +70,12 @@ export default async function BookingPage() {
           students={students.map((s) => ({ id: s.id, firstName: s.first_name }))}
           days={days}
           hourlyCents={settings.session_price_cents}
-          stepMinutes={settings.slot_step_minutes}
           dailyLimitMinutes={settings.daily_limit_minutes}
           minNoticeHours={settings.booking_min_notice_hours}
+          travelBufferMinutes={settings.travel_buffer_minutes}
           bookedMinutesByDay={bookedMinutesByDay}
-          inPersonAddress={settings.in_person_address}
+          travelFee={{ cents: settings.travel_fee_cents, freePrefixes: settings.travel_fee_free_prefixes }}
+          savedAddress={{ address: user.profile.address ?? "", postalCode: user.profile.postal_code ?? "" }}
           cancellationPolicy={cancellationPolicyText(
             settings.cancellation_window_hours,
             settings.late_cancellation_fee_percent,

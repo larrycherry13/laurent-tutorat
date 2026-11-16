@@ -2,6 +2,7 @@ import { z } from "zod";
 
 import { isValidSessionLength, MAX_SESSIONS_PER_BOOKING } from "@/lib/booking";
 import { SESSION_MODES } from "@/lib/catalog";
+import { addressField, postalCodeField } from "@/validations/address";
 
 export const sessionIdSchema = z.uuid({ error: "Séance introuvable." });
 
@@ -18,7 +19,8 @@ const plannedSessionSchema = z.object({
   }),
 });
 
-export const bookingSchema = z.object({
+export const bookingSchema = z
+  .object({
   studentId: z.string().pipe(z.uuid({ error: "Choisissez l'enfant concerné par la séance." })),
   mode: z.enum(SESSION_MODES, { error: "Choisissez en ligne ou en personne." }),
   sessions: z
@@ -44,6 +46,14 @@ export const bookingSchema = z.object({
     .trim()
     .max(1000, { error: "Le message est trop long (1000 caractères maximum)." })
     .transform((v) => (v === "" ? null : v)),
-});
+  address: addressField,
+  postalCode: postalCodeField,
+  })
+  // In-person sessions take place at the family's address.
+  .superRefine((data, ctx) => {
+    if (data.mode !== "in_person") return;
+    if (!data.address) ctx.addIssue({ code: "custom", path: ["address"], message: "Indiquez l'adresse où aura lieu la séance." });
+    if (!data.postalCode) ctx.addIssue({ code: "custom", path: ["postalCode"], message: "Indiquez votre code postal." });
+  });
 
 export type BookingInput = z.infer<typeof bookingSchema>;

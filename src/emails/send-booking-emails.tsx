@@ -11,7 +11,16 @@ import { formatCents } from "@/lib/money";
 
 export type BookingEmailData = {
   studentId: string;
-  sessions: { startsAt: string; endsAt: string; mode: SessionMode; priceCents: number }[];
+  sessions: {
+    startsAt: string;
+    endsAt: string;
+    mode: SessionMode;
+    /** Total of the session, travel fee included. */
+    priceCents: number;
+    travelFeeCents: number;
+    /** Address of an in-person session (the family's home). */
+    location: string | null;
+  }[];
   parentMessage: string | null;
   student: { firstName: string; lastName: string };
   parent: { fullName: string; email: string; phone: string | null };
@@ -30,8 +39,17 @@ export async function sendBookingEmails(data: BookingEmailData): Promise<void> {
     when: formatDateTime(s.startsAt),
     duration: formatDuration(minutesBetween(s.startsAt, s.endsAt)),
     mode: SESSION_MODE_LABELS[s.mode],
-    price: formatCents(s.priceCents),
+    price:
+      s.travelFeeCents > 0
+        ? `${formatCents(s.priceCents)} (dont ${formatCents(s.travelFeeCents)} de déplacement)`
+        : formatCents(s.priceCents),
   }));
+  // The tutor's copy says where each in-person session takes place.
+  const adminLines: EmailSessionLine[] = lines.map((line, i) => {
+    const location = sessions[i].location;
+    return location ? { ...line, mode: `${line.mode} · ${location}` } : line;
+  });
+  const inPersonLocation = sessions.find((s) => s.mode === "in_person")?.location ?? null;
   const total = formatCents(sessions.reduce((sum, s) => sum + s.priceCents, 0));
   const hasInPerson = sessions.some((s) => s.mode === "in_person");
   const hasOnline = sessions.some((s) => s.mode === "online");
@@ -52,7 +70,7 @@ export async function sendBookingEmails(data: BookingEmailData): Promise<void> {
           sessions={lines}
           total={total}
           interacEmail={settings.interacEmail}
-          inPersonAddress={hasInPerson ? settings.inPersonAddress : null}
+          inPersonAddress={hasInPerson ? (inPersonLocation ?? settings.inPersonAddress) : null}
           hasOnline={hasOnline}
           cancellationPolicy={cancellationPolicyText(settings.cancellationWindowHours, settings.lateCancellationFeePercent)}
           portalUrl={`${publicEnv.NEXT_PUBLIC_SITE_URL}/portail`}
@@ -67,7 +85,7 @@ export async function sendBookingEmails(data: BookingEmailData): Promise<void> {
           react: (
             <BookingNotificationEmail
               studentFullName={studentFullName}
-              sessions={lines}
+              sessions={adminLines}
               total={total}
               parentName={parent.fullName}
               parentEmail={parent.email}

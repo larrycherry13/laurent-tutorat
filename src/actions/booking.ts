@@ -6,6 +6,7 @@ import { after } from "next/server";
 
 import { sendBookingEmails } from "@/emails/send-booking-emails";
 import { requireParent } from "@/lib/auth/guards";
+import { getGoogleBusyIntervals, overlapsBusy, syncSessionsToGoogle } from "@/lib/google/calendar";
 import { rpcErrorMessage } from "@/lib/errors";
 import { fieldErrorsFrom, readFields, type FormState } from "@/lib/forms";
 import { createClient } from "@/lib/supabase/server";
@@ -26,7 +27,7 @@ function collapseSessionErrors(errors: Record<string, string>): Record<string, s
 
 export async function bookSessions(_prev: FormState, formData: FormData): Promise<FormState> {
   const user = await requireParent();
-  const raw = readFields(formData, ["studentId", "mode", "sessions", "message"] as const);
+  const raw = readFields(formData, ["studentId", "mode", "sessions", "message", "address", "postalCode"] as const);
   const values = { ...raw };
 
   const parsed = bookingSchema.safeParse(raw);
@@ -34,8 +35,33 @@ export async function bookSessions(_prev: FormState, formData: FormData): Promis
     return { status: "error", fieldErrors: collapseSessionErrors(fieldErrorsFrom(parsed.error)), values };
   }
 
-  const { studentId, mode, sessions, message } = parsed.data;
+  const { studentId, mode, sessions, message, address, postalCode } = parsed.data;
+
+  // The tutor's personal Google events may have appeared since the page was loaded.
+  const ranges = sessions.map((s) => ({ start: Date.parse(s.start), end: Date.parse(s.start) + s.minutes * 60000 }));
+  const busy = await getGoogleBusyIntervals(
+    new Date(Math.min(...ranges.map((r) => r.start))).toISOString(),
+    new Date(Math.max(...ranges.map((r) => r.end))).toISOString(),
+  );
+  if (busy && ranges.some((r) => overlapsBusy(r.start, r.end, busy))) {
+    revalidatePath("/portail/reserver");
+    return {
+      status: "error",
+      message: rpcErrorMessage({ message: "SLOT_UNAVAILABLE" }),
+      values: { ...values, sessions: "" },
+    };
+  }
+
   const supabase = await createClient();
+
+  // book_sessions reads the address from the profile (column grant: address, postal_code).
+  if (mode === "in_person") {
+    const { error: profileError } = await supabase
+      .from("profiles")
+      .update({ address, postal_code: postalCode })
+      .eq("id", user.id);
+    if (profileError) return { status: "error", message: rpcErrorMessage(profileError), values };
+  }
 
   // Parents never write to sessions directly: book_sessions checks ownership, availability,
   // duration and mode, and books everything or nothing.
@@ -59,6 +85,8 @@ export async function bookSessions(_prev: FormState, formData: FormData): Promis
   ]);
   const student = studentResult.data;
   const settings = settingsResult.data;
+  const bookedIds = booked.map((s) => s.id);
+  after(() => syncSessionsToGoogle(bookedIds));
 
   if (student && settings) {
     // Sent after the response: a slow or failing SMTP server never delays or undoes the booking.
@@ -70,6 +98,8 @@ export async function bookSessions(_prev: FormState, formData: FormData): Promis
           endsAt: s.ends_at,
           mode: s.mode,
           priceCents: s.price_cents,
+          travelFeeCents: s.travel_fee_cents,
+          location: s.location,
         })),
         parentMessage: message,
         student: { firstName: student.first_name, lastName: student.last_name },

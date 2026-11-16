@@ -8,6 +8,7 @@ import { z } from "zod";
 import { sendSessionMovedNotice } from "@/emails/admin-notices";
 import { sendCancellationNotice } from "@/emails/session-cancelled-notification";
 import { requireParent } from "@/lib/auth/guards";
+import { getGoogleBusyIntervals, overlapsBusy, syncSessionToGoogle } from "@/lib/google/calendar";
 import { rpcErrorMessage } from "@/lib/errors";
 import { readFields, type FormState } from "@/lib/forms";
 import { createClient } from "@/lib/supabase/server";
@@ -58,6 +59,8 @@ export async function cancelSession(_prev: FormState, formData: FormData): Promi
     }),
   );
 
+  after(() => syncSessionToGoogle(session.id));
+
   revalidatePath("/portail", "layout");
   revalidatePath("/admin", "layout");
   redirect(session.cancellation_fee_cents ? "/portail?annulation=tardive" : "/portail?annulation=ok");
@@ -75,7 +78,21 @@ export async function rescheduleSession(_prev: FormState, formData: FormData): P
   if (!newStart.success) return { status: "error", message: "Choisissez une nouvelle heure." };
 
   const supabase = await createClient();
-  const { data: before } = await supabase.from("sessions").select("starts_at").eq("id", id.data).maybeSingle();
+  const { data: before } = await supabase
+    .from("sessions")
+    .select("starts_at, ends_at")
+    .eq("id", id.data)
+    .maybeSingle();
+
+  if (before) {
+    const startMs = Date.parse(newStart.data);
+    const endMs = startMs + (Date.parse(before.ends_at) - Date.parse(before.starts_at));
+    const busy = await getGoogleBusyIntervals(new Date(startMs).toISOString(), new Date(endMs).toISOString());
+    if (busy && overlapsBusy(startMs, endMs, busy)) {
+      revalidatePath(`/portail/seances/${id.data}/deplacer`);
+      return { status: "error", message: rpcErrorMessage({ message: "SLOT_UNAVAILABLE" }) };
+    }
+  }
 
   const { data: session, error } = await supabase.rpc("reschedule_session", {
     p_session_id: id.data,
@@ -104,6 +121,8 @@ export async function rescheduleSession(_prev: FormState, formData: FormData): P
       }),
     );
   }
+
+  after(() => syncSessionToGoogle(session.id));
 
   revalidatePath("/portail", "layout");
   revalidatePath("/admin", "layout");

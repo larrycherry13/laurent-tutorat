@@ -19,6 +19,9 @@ export type SettingsValues = {
   bookingHorizonDays: string;
   dailyLimitMinutes: string;
   lateCancellationFeePercent: string;
+  travelBufferMinutes: string;
+  travelFee: string;
+  travelFeeFreePrefixes: string;
 };
 
 const DAILY_LIMITS = [
@@ -54,7 +57,8 @@ export function SettingsForm({ initial }: { initial: SettingsValues }) {
       <h2 className="pt-2 text-lg font-semibold">Lieux</h2>
       <TextField
         name="inPersonAddress"
-        label="Adresse des séances en personne"
+        label="Adresse par défaut des séances en personne"
+        hint="Les séances en personne ont lieu à l'adresse de la famille. Celle-ci sert seulement aux anciennes séances réservées sans adresse."
         defaultValue={v.inPersonAddress}
         error={e.inPersonAddress}
       />
@@ -96,6 +100,30 @@ export function SettingsForm({ initial }: { initial: SettingsValues }) {
           </option>
         ))}
       </SelectField>
+      <TextField
+        name="travelBufferMinutes"
+        label="Délai de déplacement autour d'une séance en personne (minutes)"
+        hint="Ex. : 15 → après une séance en personne de 16 h à 17 h, la suivante commence à 17 h 15. Deux séances en ligne peuvent se suivre sans délai."
+        inputMode="numeric"
+        defaultValue={v.travelBufferMinutes}
+        error={e.travelBufferMinutes}
+      />
+      <TextField
+        name="travelFee"
+        label="Frais de déplacement par séance en personne ($)"
+        hint="S'ajoutent à chaque séance en personne hors des secteurs ci-dessous. 0 = aucuns frais."
+        inputMode="decimal"
+        defaultValue={v.travelFee}
+        error={e.travelFee}
+      />
+      <TextField
+        name="travelFeeFreePrefixes"
+        label="Secteurs sans frais de déplacement"
+        hint="Les 3 premiers caractères du code postal, séparés par des virgules. G1J, G1L = Limoilou."
+        autoCapitalize="characters"
+        defaultValue={v.travelFeeFreePrefixes}
+        error={e.travelFeeFreePrefixes}
+      />
 
       <h2 className="pt-2 text-lg font-semibold">Annulation</h2>
       <TextField

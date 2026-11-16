@@ -1,6 +1,8 @@
 import "server-only";
 
+import { MAX_SESSION_MINUTES, MIN_SESSION_MINUTES, SESSION_MINUTES_STEP, type StartOption } from "@/lib/booking";
 import { addDaysToDateKey, minutesBetween, toLocalDateKey } from "@/lib/datetime";
+import { getGoogleBusyIntervals, overlapsBusy } from "@/lib/google/calendar";
 import { createClient } from "@/lib/supabase/server";
 
 /** Public booking settings (hourly price, Interac address, delays). Null until app_settings is seeded. */
@@ -8,25 +10,53 @@ export async function getBookingSettings() {
   const supabase = await createClient();
   const { data, error } = await supabase
     .from("app_settings")
-    .select("interac_email, session_price_cents, in_person_address, booking_horizon_days, cancellation_window_hours, slot_step_minutes, daily_limit_minutes, late_cancellation_fee_percent, booking_min_notice_hours, online_meeting_url")
+    .select("interac_email, session_price_cents, in_person_address, travel_fee_cents, travel_fee_free_prefixes, booking_horizon_days, cancellation_window_hours, travel_buffer_minutes, daily_limit_minutes, late_cancellation_fee_percent, booking_min_notice_hours, online_meeting_url")
     .maybeSingle();
   if (error) throw error;
   return data;
 }
 
 /**
- * Free 30-minute cells from today through the booking horizon.
- * get_available_slots only exposes times and allowed modes: never who booked what.
+ * Bookable starts from today through the booking horizon, with the longest session that fits
+ * at each one, per mode. get_available_starts only exposes times and lengths: never who booked
+ * what. ignoreSessionId (the parent's own session being moved) may overlap its own old time.
  */
-export async function getAvailableSlots(horizonDays: number) {
+export async function getAvailableStarts(horizonDays: number, ignoreSessionId?: string): Promise<StartOption[]> {
   const supabase = await createClient();
   const today = toLocalDateKey(new Date());
-  const { data, error } = await supabase.rpc("get_available_slots", {
+  const { data, error } = await supabase.rpc("get_available_starts", {
     p_from: today,
     p_to: addDaysToDateKey(today, horizonDays),
+    p_ignore_session: ignoreSessionId ?? null,
   });
   if (error) throw error;
-  return data;
+  if (data.length === 0) return [];
+
+  const options = data.map((row) => ({
+    start: row.slot_start,
+    maxOnline: row.max_minutes_online,
+    maxInPerson: row.max_minutes_in_person,
+  }));
+
+  // Shorten what the tutor's Google Calendar makes impossible (personal appointments).
+  // Without a connected agenda (or if Google is unreachable), the database availability is shown as is.
+  const lastEnd = Date.parse(options[options.length - 1].start) + MAX_SESSION_MINUTES * 60000;
+  const busy = await getGoogleBusyIntervals(options[0].start, new Date(lastEnd).toISOString());
+  if (!busy || busy.length === 0) return options;
+
+  const fit = (startMs: number, max: number) => {
+    let minutes = max;
+    while (minutes >= MIN_SESSION_MINUTES && overlapsBusy(startMs, startMs + minutes * 60000, busy)) {
+      minutes -= SESSION_MINUTES_STEP;
+    }
+    return minutes >= MIN_SESSION_MINUTES ? minutes : 0;
+  };
+  return options
+    .map((option) => {
+      const at = Date.parse(option.start);
+      return { ...option, maxOnline: fit(at, option.maxOnline), maxInPerson: fit(at, option.maxInPerson) };
+    })
+    .filter((option) => option.maxOnline > 0 || option.maxInPerson > 0);
 }
 
 /**
@@ -56,7 +86,7 @@ export async function getMySessions(sessionIds: string[]) {
   const supabase = await createClient();
   const { data, error } = await supabase
     .from("sessions")
-    .select("id, starts_at, ends_at, mode, status, price_cents, payment_status, students(first_name)")
+    .select("id, starts_at, ends_at, mode, status, price_cents, travel_fee_cents, location, payment_status, students(first_name)")
     .in("id", sessionIds)
     .order("starts_at");
   if (error) throw error;

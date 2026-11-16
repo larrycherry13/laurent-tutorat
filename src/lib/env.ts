@@ -53,3 +53,12 @@ export function getCronSecret(): string | null {
   const secret = process.env.CRON_SECRET;
   return secret && secret.length >= 16 ? secret : null;
 }
+
+/** Google OAuth client (Calendar connection). Null when not configured: the site works without it. */
+export function getGoogleEnv() {
+  const parsed = z
+    .object({ GOOGLE_CLIENT_ID: z.string().min(10), GOOGLE_CLIENT_SECRET: z.string().min(10) })
+    .safeParse({ GOOGLE_CLIENT_ID: process.env.GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET: process.env.GOOGLE_CLIENT_SECRET });
+  if (!parsed.success) return null;
+  return { clientId: parsed.data.GOOGLE_CLIENT_ID, clientSecret: parsed.data.GOOGLE_CLIENT_SECRET };
+}

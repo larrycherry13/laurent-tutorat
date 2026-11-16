@@ -88,6 +88,11 @@ export function localMinutesOfDay(iso: string | Date): number {
   return hour * 60 + minute;
 }
 
+/** 975 → « 16 h 15 » (same output as formatTime, without Intl: identical on server and client). */
+export function formatMinutesOfDay(minutes: number): string {
+  return `${Math.floor(minutes / 60)} h ${String(minutes % 60).padStart(2, "0")}`;
+}
+
 /** ISO weekday (1 = Monday … 7 = Sunday) of a calendar date key. */
 export function isoWeekdayOfDateKey(dateKey: string): number {
   const day = new Date(`${dateKey}T12:00:00Z`).getUTCDay();

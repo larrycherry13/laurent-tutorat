@@ -78,6 +78,20 @@ export const settingsSchema = z.object({
     .pipe(z.enum(["60", "90", "120", "150", "180", "240", "300"], { error: "Choisissez une limite." }))
     .transform(Number),
   lateCancellationFeePercent: intInRange(0, 100, "Entre 0 et 100 %."),
+  travelBufferMinutes: intInRange(0, 60, "Entre 0 et 60 minutes."),
+  travelFee: z
+    .string()
+    .trim()
+    .regex(/^\d+([.,]\d{1,2})?$/, { error: "Entrez un montant (ex. : 10 ou 10,00)." })
+    .transform((v) => Math.round(Number(v.replace(",", ".")) * 100))
+    .pipe(z.number().max(10000, { error: "100 $ au maximum." })),
+  travelFeeFreePrefixes: z
+    .string()
+    .transform((v) => v.toUpperCase().split(/[\s,;]+/).filter(Boolean))
+    .pipe(
+      z.array(z.string().regex(/^[A-Z]\d[A-Z]$/, { error: "Entrez les 3 premiers caractères des codes postaux, séparés par des virgules (ex. : G1J, G1L)." })),
+    )
+    .transform((list) => [...new Set(list)]),
 });
 
 // -----------------------------------------------------------------------------
