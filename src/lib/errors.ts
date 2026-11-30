@@ -33,6 +33,8 @@ const RPC_MESSAGES: Record<string, string> = {
   STUDENT_NOT_FOUND: "Cet élève est introuvable.",
   SETTINGS_MISSING: "La réservation n'est pas encore configurée. Contactez Laurent.",
   SLOT_UNAVAILABLE: "Ce créneau vient d'être réservé ou n'est plus disponible. Choisissez-en un autre.",
+  IN_PERSON_OUT_OF_AREA:
+    "Les séances en personne ne sont pas offertes dans votre secteur. Choisissez plutôt une séance en ligne.",
   MODE_NOT_ALLOWED: "Ce format (en ligne ou en personne) n'est pas offert pour ce créneau.",
   DAILY_LIMIT_EXCEEDED:
     "La limite d'heures de tutorat par jour est atteinte pour cette journée. Choisissez une autre journée ou une séance plus courte.",

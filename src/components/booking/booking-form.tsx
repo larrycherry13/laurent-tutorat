@@ -17,8 +17,8 @@ import {
   maxMinutesFor,
   normalizePostalCode,
   SESSION_LENGTHS,
+  inPersonServed,
   sessionPriceCents,
-  travelFeeCents,
   visibleStarts,
   type PlannedSession,
   type StartDay,
@@ -43,8 +43,8 @@ type BookingFormProps = {
   travelBufferMinutes: number;
   /** Minutes this family already booked, by local date key. */
   bookedMinutesByDay: Record<string, number>;
-  /** Travel fee per in-person session outside the free postal zones (book_sessions applies it too). */
-  travelFee: { cents: number; freePrefixes: string[] };
+  /** In person: travel fee per session, and the only postal FSAs served (book_sessions enforces both). */
+  inPerson: { feeCents: number; servedPrefixes: string[] };
   /** Address saved in the parent's profile (pre-fills the in-person fields). */
   savedAddress: { address: string; postalCode: string };
   /** False for a student account: in-person sessions use the parent's saved address as is. */
@@ -109,17 +109,27 @@ function BookingFields({
   minNoticeHours,
   travelBufferMinutes,
   bookedMinutesByDay,
-  travelFee,
+  inPerson,
   savedAddress,
   addressEditable,
   cancellationPolicy,
   values,
   errors,
 }: BookingFormProps & { values: Record<string, string>; errors: Record<string, string | undefined> }) {
+  const savedPostal = normalizePostalCode(savedAddress.postalCode);
+  // A family already known to live outside the area never sees the in-person option.
+  const savedOutOfArea = savedPostal !== null && !inPersonServed(savedPostal, inPerson.servedPrefixes);
+  const inPersonClosed = inPerson.servedPrefixes.length === 0 || savedOutOfArea;
   const offeredModes = useMemo(
-    () => SESSION_MODES.filter((m) => days.some((day) => day.options.some((option) => maxMinutesFor(option, m) > 0))),
-    [days],
+    () =>
+      SESSION_MODES.filter(
+        (m) =>
+          !(m === "in_person" && inPersonClosed) &&
+          days.some((day) => day.options.some((option) => maxMinutesFor(option, m) > 0)),
+      ),
+    [days, inPersonClosed],
   );
+  const areaLabel = inPerson.servedPrefixes.join(", ");
   // Where each start lives: its day and local minute (labels without Intl on the client).
   const startIndex = useMemo(() => {
     const index = new Map<number, { dateKey: string; dayLabel: string; minuteOfDay: number }>();
@@ -148,7 +158,10 @@ function BookingFields({
   const [postalCode, setPostalCode] = useState(values.postalCode ?? savedAddress.postalCode);
 
   const normalizedPostal = normalizePostalCode(postalCode);
-  const feePerSession = mode === "in_person" ? travelFeeCents(normalizedPostal, travelFee.freePrefixes, travelFee.cents) : 0;
+  const typedOutOfArea = normalizedPostal !== null && !inPersonServed(normalizedPostal, inPerson.servedPrefixes);
+  const feePerSession = mode === "in_person" ? inPerson.feeCents : 0;
+  const feeText =
+    inPerson.feeCents > 0 ? `Frais de déplacement de ${formatCents(inPerson.feeCents)} par séance en personne.` : "";
 
   const buffer = mode ? bufferFor(mode, travelBufferMinutes) : 0;
   const dateKeyOf = (session: PlannedSession) => startIndex.get(Date.parse(session.start))?.dateKey ?? "";
@@ -251,6 +264,13 @@ function BookingFields({
           ))}
         </div>
         <FieldError id="mode-error" message={errors.mode} />
+        {savedOutOfArea && inPerson.servedPrefixes.length > 0 ? (
+          <p className="text-sm text-muted-foreground">
+            Les séances en personne sont offertes seulement dans Limoilou ({areaLabel}). Pour votre secteur
+            ({savedPostal?.slice(0, 3)}), les séances se font en ligne.
+            {addressEditable ? " Vous avez déménagé ? Mettez votre adresse à jour dans votre profil." : ""}
+          </p>
+        ) : null}
       </fieldset>
 
       {mode === "in_person" && !addressEditable ? (
@@ -261,10 +281,7 @@ function BookingFields({
                 Lieu : {savedAddress.address}, {normalizedPostal}
               </p>
               <p className="text-sm text-muted-foreground">
-                {feePerSession > 0
-                  ? `Frais de déplacement de ${formatCents(feePerSession)} par séance (hors de Limoilou).`
-                  : "Aucuns frais de déplacement pour votre secteur."}{" "}
-                Pour changer l&apos;adresse, demandez à votre parent de la modifier dans son profil.
+                {feeText} Pour changer l&apos;adresse, demandez à votre parent de la modifier dans son profil.
               </p>
             </>
           ) : (
@@ -298,15 +315,16 @@ function BookingFields({
             onChange={(event) => setPostalCode(event.target.value)}
             error={errors.postalCode}
           />
-          {travelFee.cents > 0 ? (
-            <p className="text-sm text-muted-foreground">
-              {normalizedPostal
-                ? feePerSession > 0
-                  ? `Hors de Limoilou : des frais de déplacement de ${formatCents(feePerSession)} s'ajoutent à chaque séance en personne.`
-                  : "Aucuns frais de déplacement pour votre secteur."
-                : `Les séances en personne sont sans frais à Limoilou. Ailleurs, ${formatCents(travelFee.cents)} de frais de déplacement s'ajoutent par séance.`}
+          {typedOutOfArea ? (
+            <p role="status" className="text-sm font-medium text-destructive">
+              Les séances en personne sont offertes seulement dans Limoilou ({areaLabel}). Pour votre secteur, choisissez
+              plutôt « {SESSION_MODE_LABELS.online} » ci-dessus.
             </p>
-          ) : null}
+          ) : (
+            <p className="text-sm text-muted-foreground">
+              Séances en personne offertes dans Limoilou seulement ({areaLabel}). {feeText}
+            </p>
+          )}
         </fieldset>
       ) : null}
 
@@ -424,7 +442,8 @@ function BookingFields({
             chosen.length === 0 ||
             !mode ||
             !studentId ||
-            (mode === "in_person" && !addressEditable && !(savedAddress.address && normalizedPostal))
+            (mode === "in_person" && !addressEditable && !(savedAddress.address && normalizedPostal)) ||
+            (mode === "in_person" && typedOutOfArea)
           }
         >
           {chosen.length > 1 ? `Confirmer les ${chosen.length} séances` : "Confirmer la réservation"}

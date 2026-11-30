@@ -85,7 +85,7 @@ export const settingsSchema = z.object({
     .regex(/^\d+([.,]\d{1,2})?$/, { error: "Entrez un montant (ex. : 10 ou 10,00)." })
     .transform((v) => Math.round(Number(v.replace(",", ".")) * 100))
     .pipe(z.number().max(10000, { error: "100 $ au maximum." })),
-  travelFeeFreePrefixes: z
+  inPersonPostalPrefixes: z
     .string()
     .transform((v) => v.toUpperCase().split(/[\s,;]+/).filter(Boolean))
     .pipe(

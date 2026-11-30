@@ -21,7 +21,7 @@ export type SettingsValues = {
   lateCancellationFeePercent: string;
   travelBufferMinutes: string;
   travelFee: string;
-  travelFeeFreePrefixes: string;
+  inPersonPostalPrefixes: string;
 };
 
 const DAILY_LIMITS = [
@@ -111,18 +111,18 @@ export function SettingsForm({ initial }: { initial: SettingsValues }) {
       <TextField
         name="travelFee"
         label="Frais de déplacement par séance en personne ($)"
-        hint="S'ajoutent à chaque séance en personne hors des secteurs ci-dessous. 0 = aucuns frais."
+        hint="S'ajoutent à chaque séance en personne. 0 = aucuns frais."
         inputMode="decimal"
         defaultValue={v.travelFee}
         error={e.travelFee}
       />
       <TextField
-        name="travelFeeFreePrefixes"
-        label="Secteurs sans frais de déplacement"
-        hint="Les 3 premiers caractères du code postal, séparés par des virgules. G1J, G1L = Limoilou."
+        name="inPersonPostalPrefixes"
+        label="Secteurs desservis en personne"
+        hint="Les 3 premiers caractères du code postal, séparés par des virgules (G1J, G1L = Limoilou). Ailleurs, les parents peuvent réserver en ligne seulement. Vide = aucune séance en personne."
         autoCapitalize="characters"
-        defaultValue={v.travelFeeFreePrefixes}
-        error={e.travelFeeFreePrefixes}
+        defaultValue={v.inPersonPostalPrefixes}
+        error={e.inPersonPostalPrefixes}
       />
 
       <h2 className="pt-2 text-lg font-semibold">Annulation</h2>

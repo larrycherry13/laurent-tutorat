@@ -10,7 +10,7 @@ export async function getBookingSettings() {
   const supabase = await createClient();
   const { data, error } = await supabase
     .from("app_settings")
-    .select("interac_email, session_price_cents, in_person_address, travel_fee_cents, travel_fee_free_prefixes, booking_horizon_days, cancellation_window_hours, travel_buffer_minutes, daily_limit_minutes, late_cancellation_fee_percent, booking_min_notice_hours, online_meeting_url")
+    .select("interac_email, session_price_cents, in_person_address, travel_fee_cents, in_person_postal_prefixes, booking_horizon_days, cancellation_window_hours, travel_buffer_minutes, daily_limit_minutes, late_cancellation_fee_percent, booking_min_notice_hours, online_meeting_url")
     .maybeSingle();
   if (error) throw error;
   return data;

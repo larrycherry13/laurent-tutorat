@@ -50,10 +50,9 @@ export function normalizePostalCode(raw: string): string | null {
   return /^[A-Z]\d[A-Z]\d[A-Z]\d$/.test(compact) ? `${compact.slice(0, 3)} ${compact.slice(3)}` : null;
 }
 
-/** Travel fee of one in-person session (same rule as book_sessions: free inside the listed FSAs). */
-export function travelFeeCents(postalCode: string | null, freePrefixes: readonly string[], feeCents: number): number {
-  if (!postalCode) return 0;
-  return freePrefixes.includes(postalCode.slice(0, 3)) ? 0 : feeCents;
+/** Same rule as book_sessions: in person only for a postal code inside the served FSAs (3 first characters). */
+export function inPersonServed(postalCode: string | null, servedPrefixes: readonly string[]): boolean {
+  return postalCode !== null && servedPrefixes.includes(postalCode.slice(0, 3));
 }
 
 /** Late-cancellation fee of a booked session: the travel fee is never part of it (no trip happened). */

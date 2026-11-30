@@ -39,7 +39,7 @@ export default async function AdminSettingsPage({ searchParams }: PageProps<"/ad
           lateCancellationFeePercent: String(s?.late_cancellation_fee_percent ?? 50),
           travelBufferMinutes: String(s?.travel_buffer_minutes ?? 15),
           travelFee: s ? (s.travel_fee_cents / 100).toFixed(2).replace(".", ",") : "10,00",
-          travelFeeFreePrefixes: (s?.travel_fee_free_prefixes ?? ["G1J", "G1L"]).join(", "),
+          inPersonPostalPrefixes: (s?.in_person_postal_prefixes ?? ["G1J", "G1L"]).join(", "),
         }}
       />
     </div>

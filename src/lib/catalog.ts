@@ -107,7 +107,7 @@ export const SESSION_MODE_LABELS: Record<SessionMode, string> = {
 
 export const SESSION_MODE_DESCRIPTIONS: Record<SessionMode, string> = {
   online: "Par vidéoconférence. Le lien vous sera envoyé avant la séance.",
-  in_person: "À votre domicile, à Québec.",
+  in_person: "À votre domicile, dans Limoilou.",
 };
 
 export const SESSION_STATUS_LABELS: Record<SessionStatus, string> = {

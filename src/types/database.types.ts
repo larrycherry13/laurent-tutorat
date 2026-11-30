@@ -123,7 +123,7 @@ export type Database = {
           booking_horizon_days: number;
           travel_buffer_minutes: number;
           travel_fee_cents: number;
-          travel_fee_free_prefixes: string[];
+          in_person_postal_prefixes: string[];
           daily_limit_minutes: number;
           late_cancellation_fee_percent: number;
           online_meeting_url: string | null;
@@ -139,7 +139,7 @@ export type Database = {
           booking_horizon_days?: number;
           travel_buffer_minutes?: number;
           travel_fee_cents?: number;
-          travel_fee_free_prefixes?: string[];
+          in_person_postal_prefixes?: string[];
           daily_limit_minutes?: number;
           late_cancellation_fee_percent?: number;
           online_meeting_url?: string | null;
@@ -155,7 +155,7 @@ export type Database = {
           booking_horizon_days?: number;
           travel_buffer_minutes?: number;
           travel_fee_cents?: number;
-          travel_fee_free_prefixes?: string[];
+          in_person_postal_prefixes?: string[];
           daily_limit_minutes?: number;
           late_cancellation_fee_percent?: number;
           online_meeting_url?: string | null;

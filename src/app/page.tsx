@@ -82,12 +82,12 @@ export default function HomePage() {
           <div className="rounded-xl border p-5">
             <h2 className="text-lg font-semibold">Format</h2>
             <p className="mt-2 flex items-center gap-2 text-base">
-              <MapPin className="size-5 text-primary" aria-hidden /> En personne à Québec
+              <MapPin className="size-5 text-primary" aria-hidden /> En personne à Limoilou
             </p>
             <p className="mt-1 flex items-center gap-2 text-base">
-              <Monitor className="size-5 text-primary" aria-hidden /> Ou en ligne
+              <Monitor className="size-5 text-primary" aria-hidden /> Ou en ligne, partout au Québec
             </p>
-            <p className="mt-2 text-sm text-muted-foreground">Séances de 60 minutes, les soirs de semaine.</p>
+            <p className="mt-2 text-sm text-muted-foreground">Séances de 1 h à 3 h, les soirs de semaine.</p>
           </div>
           <div className="rounded-xl border p-5">
             <h2 className="text-lg font-semibold">Tarif</h2>

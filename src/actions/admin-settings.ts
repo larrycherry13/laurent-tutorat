@@ -32,7 +32,7 @@ const SETTINGS_FIELDS = [
   "lateCancellationFeePercent",
   "travelBufferMinutes",
   "travelFee",
-  "travelFeeFreePrefixes",
+  "inPersonPostalPrefixes",
 ] as const;
 
 export async function saveSettings(_prev: FormState, formData: FormData): Promise<FormState> {
@@ -57,7 +57,7 @@ export async function saveSettings(_prev: FormState, formData: FormData): Promis
     late_cancellation_fee_percent: d.lateCancellationFeePercent,
     travel_buffer_minutes: d.travelBufferMinutes,
     travel_fee_cents: d.travelFee,
-    travel_fee_free_prefixes: d.travelFeeFreePrefixes,
+    in_person_postal_prefixes: d.inPersonPostalPrefixes,
   });
   if (error) return { status: "error", message: GENERIC_ERROR, values };
 

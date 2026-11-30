@@ -74,7 +74,7 @@ export default async function BookingPage() {
           minNoticeHours={settings.booking_min_notice_hours}
           travelBufferMinutes={settings.travel_buffer_minutes}
           bookedMinutesByDay={bookedMinutesByDay}
-          travelFee={{ cents: settings.travel_fee_cents, freePrefixes: settings.travel_fee_free_prefixes }}
+          inPerson={{ feeCents: settings.travel_fee_cents, servedPrefixes: settings.in_person_postal_prefixes }}
           savedAddress={{ address: family?.address ?? "", postalCode: family?.postal_code ?? "" }}
           addressEditable={!user.student}
           cancellationPolicy={cancellationPolicyText(
